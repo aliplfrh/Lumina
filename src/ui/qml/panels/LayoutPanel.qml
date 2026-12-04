@@ -79,7 +79,12 @@ Rectangle {
             SectionHeader { title: qsTr("Controller") }
             FormRow {
                 label: qsTr("OSC position")
-                SegmentedControl { width: 180; model: [qsTr("Top"), qsTr("Bottom")]; currentIndex: 1 }
+                SegmentedControl {
+                    width: 180
+                    model: [qsTr("Top"), qsTr("Bottom")]
+                    currentIndex: mainWindow && mainWindow.oscPosition === "top" ? 0 : 1
+                    onActivated: if (mainWindow) mainWindow.oscPosition = index === 0 ? "top" : "bottom"
+                }
             }
         }
     }

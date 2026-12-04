@@ -39,6 +39,7 @@ ApplicationWindow {
     property bool edgeToEdge: true
     property bool reduceEffects: false
     property bool dockOSC: false
+    property string oscPosition: "bottom"
     property string osdText: ""
     property rect savedGeometry: Qt.rect(0, 0, 960, 600)
     property string toastText: ""
@@ -348,8 +349,9 @@ ApplicationWindow {
         videoSource: video
         width: Math.min(Metrics.oscMaxWidth, Math.max(Metrics.oscMinWidth, window.width * Metrics.oscWidthRatio))
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: Math.min(Metrics.oscBottomMargin, window.height * 0.16)
+        y: window.oscPosition === "top"
+           ? Metrics.titleBarHeight + Metrics.oscTopMargin
+           : window.height - height - Math.min(Metrics.oscBottomMargin, window.height * 0.16)
         blurEnabled: window.blurEnabled && !window.reduceEffects
         fullscreen: window.fullscreen
         opacity: window.controlsShown && Player.hasMedia && !window.pipMode ? 1 : 0
