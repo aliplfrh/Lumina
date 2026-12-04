@@ -30,6 +30,20 @@ Updated: 2026-12-05
 
 No complete P0 functional requirement is claimed from the M0 spike alone.
 
+## UI track preview
+
+- U0 design system, gallery, and reusable components are built and previewed.
+- U1 main player window, OSC, OSD, toast, spinner, and error dialog are built.
+- U2 sidebars for playlist/chapters, quick settings, layout, and plugin stub are
+  built.
+- U3 welcome, Open URL, and Jump-to previews are built; menus are partial.
+- U4 settings window has General/Interface/Playback/Subtitles tabs wired.
+- U5 music-mode window and PiP behaviour are built; auto-switch is pending.
+- U6 history, inspector, and dialog previews are built; log viewer and filter
+  presets are stubs.
+- No reference captures were supplied, so all surfaces are UNVERIFIED and no
+  pixel-diff numbers are reported. See [ui-status.md](ui-status.md).
+
 ## Remaining milestones
 
 M1 core playback, M2 OSC, M3 input/playlist/tracks, M4 persistence/settings,
