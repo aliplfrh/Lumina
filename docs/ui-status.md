@@ -13,7 +13,7 @@ outside budget, `UNVERIFIED` = no reference capture, `STUB` = placeholder only.
 | # | Surface | Milestone | Status | Notes |
 | --- | --- | --- | --- | --- |
 | S1 | Main player window | U1 | UNVERIFIED | Built; needs reference and resize/aspect QA. |
-| S2 | OSC variants | U1 | UNVERIFIED | Floating bottom built; top/docked pending. |
+| S2 | OSC variants | U1 | UNVERIFIED | Floating bottom and top built; docked bar pending. |
 | S3 | Welcome window | U3 | UNVERIFIED | Built and previewed. |
 | S4a | Playlist / Chapters sidebar | U2 | UNVERIFIED | Built; keyboard and resize QA pending. |
 | S4b | Quick Settings sidebar | U2 | UNVERIFIED | Built; live video effects pending. |
