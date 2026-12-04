@@ -5,6 +5,7 @@
 #include <QSignalSpy>
 #include <QThread>
 #include <QtTest>
+#include <limits>
 
 class MpvControllerTest : public QObject
 {
@@ -79,6 +80,52 @@ private slots:
             player.command({"set", "pause", "yes"});
         }
         QCoreApplication::processEvents();
+    }
+
+    void volumeMuteAndSpeedControls()
+    {
+        MpvController player(true);
+        PlayerState state(player);
+        state.setVolume(36);
+        QTRY_COMPARE_WITH_TIMEOUT(state.volume(), 36.0, 3000);
+        state.setVolume(400);
+        QTRY_COMPARE(state.volume(), 100.0);
+        state.setVolume(-10);
+        QTRY_COMPARE(state.volume(), 0.0);
+        state.toggleMute();
+        QTRY_VERIFY(state.muted());
+        state.toggleMute();
+        QTRY_VERIFY(!state.muted());
+        state.setSpeed(1.5);
+        QTRY_COMPARE(state.speed(), 1.5);
+        state.setSpeed(100);
+        QTRY_COMPARE(state.speed(), 4.0);
+    }
+
+    void playlistAndTrackState()
+    {
+        MpvController player(true);
+        PlayerState state(player);
+        const QString clip = QStringLiteral(LUMINA_TEST_CLIP);
+        state.openFiles({clip, clip});
+        QTRY_COMPARE_WITH_TIMEOUT(state.playlist().size(), 2, 5000);
+        QTRY_VERIFY(state.hasMedia());
+        QTRY_VERIFY(!state.tracks().isEmpty());
+        QVERIFY(!state.playlist().first().toMap().value("label").toString().isEmpty());
+        state.playIndex(1);
+        QTRY_VERIFY(state.playlist().at(1).toMap().value("current").toBool());
+        state.removeIndex(0);
+        QTRY_COMPARE(state.playlist().size(), 1);
+    }
+
+    void formattedTimeHandlesHoursAndInvalidValues()
+    {
+        QCOMPARE(PlayerState::formatTime(0), QString("00:00"));
+        QCOMPARE(PlayerState::formatTime(8), QString("00:08"));
+        QCOMPARE(PlayerState::formatTime(75.9), QString("01:15"));
+        QCOMPARE(PlayerState::formatTime(3661), QString("1:01:01"));
+        QCOMPARE(PlayerState::formatTime(-10), QString("00:00"));
+        QCOMPARE(PlayerState::formatTime(std::numeric_limits<double>::infinity()), QString("00:00"));
     }
 };
 

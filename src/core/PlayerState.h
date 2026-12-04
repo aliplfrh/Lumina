@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QVariantList>
 
 class MpvController;
 
@@ -13,6 +14,13 @@ class PlayerState : public QObject
     Q_PROPERTY(double duration READ duration NOTIFY durationChanged)
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+    Q_PROPERTY(double volume READ volume NOTIFY volumeChanged)
+    Q_PROPERTY(bool muted READ muted NOTIFY mutedChanged)
+    Q_PROPERTY(double speed READ speed NOTIFY speedChanged)
+    Q_PROPERTY(bool hasMedia READ hasMedia NOTIFY hasMediaChanged)
+    Q_PROPERTY(bool buffering READ buffering NOTIFY bufferingChanged)
+    Q_PROPERTY(QVariantList playlist READ playlist NOTIFY playlistChanged)
+    Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged)
 public:
     explicit PlayerState(MpvController &controller, QObject *parent = nullptr);
     bool paused() const { return m_paused; }
@@ -20,8 +28,28 @@ public:
     double duration() const { return m_duration; }
     QString title() const { return m_title; }
     QString error() const { return m_error; }
+    double volume() const { return m_volume; }
+    bool muted() const { return m_muted; }
+    double speed() const { return m_speed; }
+    bool hasMedia() const { return m_hasMedia; }
+    bool buffering() const { return m_buffering; }
+    QVariantList playlist() const { return m_playlist; }
+    QVariantList tracks() const { return m_tracks; }
     Q_INVOKABLE void togglePause();
     Q_INVOKABLE void openFile(const QString &path);
+    Q_INVOKABLE void openFiles(const QStringList &paths);
+    Q_INVOKABLE void seek(double seconds, bool exact = true);
+    Q_INVOKABLE void seekRelative(double seconds);
+    Q_INVOKABLE void setVolume(double volume);
+    Q_INVOKABLE void toggleMute();
+    Q_INVOKABLE void setSpeed(double speed);
+    Q_INVOKABLE void playIndex(int index);
+    Q_INVOKABLE void removeIndex(int index);
+    Q_INVOKABLE void nextFile(bool previous = false);
+    Q_INVOKABLE void selectTrack(const QString &type, int id);
+    Q_INVOKABLE void addSubtitle(const QString &path);
+    Q_INVOKABLE void frameStep(bool backwards = false);
+    Q_INVOKABLE static QString formatTime(double seconds);
 
 signals:
     void pausedChanged();
@@ -29,6 +57,14 @@ signals:
     void durationChanged();
     void titleChanged();
     void errorChanged();
+    void volumeChanged();
+    void mutedChanged();
+    void speedChanged();
+    void hasMediaChanged();
+    void bufferingChanged();
+    void playlistChanged();
+    void tracksChanged();
+    void toastRequested(const QString &text);
 
 private:
     MpvController &m_controller;
@@ -37,4 +73,11 @@ private:
     double m_duration = 0.0;
     QString m_title;
     QString m_error;
+    double m_volume = 100.0;
+    bool m_muted = false;
+    double m_speed = 1.0;
+    bool m_hasMedia = false;
+    bool m_buffering = false;
+    QVariantList m_playlist;
+    QVariantList m_tracks;
 };
