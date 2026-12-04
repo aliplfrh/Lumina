@@ -1,0 +1,7 @@
+<RCC>
+  <qresource prefix="/qml">
+    <file alias="Main.qml">../ui/qml/Main.qml</file>
+    <file alias="Theme.qml">../ui/qml/Theme.qml</file>
+    <file alias="qmldir">../ui/qml/qmldir</file>
+  </qresource>
+</RCC>
