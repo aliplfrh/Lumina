@@ -43,6 +43,17 @@
     <file alias="PluginsPanel.qml">../ui/qml/panels/PluginsPanel.qml</file>
     <file alias="QuickSettingsPanel.qml">../ui/qml/panels/QuickSettingsPanel.qml</file>
   </qresource>
+  <qresource prefix="/qml/windows">
+    <file alias="HistoryWindow.qml">../ui/qml/windows/HistoryWindow.qml</file>
+    <file alias="InspectorWindow.qml">../ui/qml/windows/InspectorWindow.qml</file>
+    <file alias="MusicModeWindow.qml">../ui/qml/windows/MusicModeWindow.qml</file>
+    <file alias="SettingsWindow.qml">../ui/qml/windows/SettingsWindow.qml</file>
+    <file alias="WelcomeWindow.qml">../ui/qml/windows/WelcomeWindow.qml</file>
+  </qresource>
+  <qresource prefix="/qml/dialogs">
+    <file alias="JumpToDialog.qml">../ui/qml/dialogs/JumpToDialog.qml</file>
+    <file alias="OpenUrlDialog.qml">../ui/qml/dialogs/OpenUrlDialog.qml</file>
+  </qresource>
   <qresource prefix="/icons">
     <file alias="ab-loop.svg">./icons/ab-loop.svg</file>
     <file alias="add.svg">./icons/add.svg</file>
@@ -198,5 +209,12 @@
   </qresource>
   <qresource prefix="/preview">
     <file alias="Gallery.qml">../../tools/preview/Gallery.qml</file>
+    <file alias="History.qml">../../tools/preview/History.qml</file>
+    <file alias="Inspector.qml">../../tools/preview/Inspector.qml</file>
+    <file alias="JumpTo.qml">../../tools/preview/JumpTo.qml</file>
+    <file alias="MusicMode.qml">../../tools/preview/MusicMode.qml</file>
+    <file alias="OpenUrl.qml">../../tools/preview/OpenUrl.qml</file>
+    <file alias="Settings.qml">../../tools/preview/Settings.qml</file>
+    <file alias="Welcome.qml">../../tools/preview/Welcome.qml</file>
   </qresource>
 </RCC>

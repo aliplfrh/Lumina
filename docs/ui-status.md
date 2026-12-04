@@ -14,16 +14,16 @@ outside budget, `UNVERIFIED` = no reference capture, `STUB` = placeholder only.
 | --- | --- | --- | --- | --- |
 | S1 | Main player window | U1 | UNVERIFIED | Built; needs reference and resize/aspect QA. |
 | S2 | OSC variants | U1 | UNVERIFIED | Floating bottom built; top/docked pending. |
-| S3 | Welcome window | U3 | UNVERIFIED | Pending. |
+| S3 | Welcome window | U3 | UNVERIFIED | Built and previewed. |
 | S4a | Playlist / Chapters sidebar | U2 | UNVERIFIED | Built; keyboard and resize QA pending. |
 | S4b | Quick Settings sidebar | U2 | UNVERIFIED | Built; live video effects pending. |
 | S4c | Layout pane | U2 | UNVERIFIED | Built; native title-bar mode pending. |
 | S4d | Plugins pane | U2 | STUB | P2 placeholder. |
-| S5 | Music Mode / mini player | U5 | UNVERIFIED | Pending. |
+| S5 | Music Mode / mini player | U5 | UNVERIFIED | Music-mode window built; auto-switch and mini player pending. |
 | S6 | Picture-in-Picture | U5 | UNVERIFIED | Pending. |
-| S7 | Settings window | U4 | UNVERIFIED | Pending. |
-| S8 | Playback History | U6 | UNVERIFIED | Pending. |
-| S9 | Inspector | U6 | UNVERIFIED | Pending. |
+| S7 | Settings window | U4 | UNVERIFIED | Built; General/Interface/Playback/Subtitles tabs live, others pending. |
+| S8 | Playback History | U6 | UNVERIFIED | Built and previewed. |
+| S9 | Inspector | U6 | UNVERIFIED | Built and previewed. |
 | S10 | Log viewer | U6 | STUB | P2 placeholder. |
 | S11 | Open URL / Jump-to | U3 | UNVERIFIED | Pending. |
 | S12 | Online subtitle chooser | U6 | UNVERIFIED | Pending. |
@@ -31,8 +31,8 @@ outside budget, `UNVERIFIED` = no reference capture, `STUB` = placeholder only.
 | S14 | Menus | U3 | UNVERIFIED | Context menu and partial app menu built. |
 | S15 | OSD, toasts, error dialogs | U1 | UNVERIFIED | OSD, toast, spinner and error dialog built. |
 
-U0 component gallery is built and previewed. `render/gallery.png` and
-`render/main-preview.png` are local evidence; no reference captures exist yet.
+U0-U6 previews are built. `docs/shots/` contains the generated evidence;
+no reference captures exist yet, so no pixel-diff numbers are reported.
 
 Open questions from the PRD that need a product-owner decision:
 
