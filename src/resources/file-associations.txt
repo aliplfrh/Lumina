@@ -1,0 +1,18 @@
+# Formats Lumina can play. This file is the single source of truth: it is
+# compiled into the executable (qrc:/associations/file-associations.txt), read
+# by the installer and by scripts/register-defaults.ps1.
+#
+# Extensions are separated by whitespace or newlines. Blank lines and lines
+# starting with # are ignored. Use lower case with a leading dot.
+
+# Video
+.mp4 .m4v .mkv .webm .avi .mov .mpg .mpeg .m2ts .mts .ts .vob .ogv
+.3gp .3g2 .flv .f4v .wmv .asf .rm .rmvb .divx .xvid .mxf .mp2 .mpa .m2v
+.m4p .ogm .drc
+
+# Audio
+.mp3 .m4a .m4b .aac .ac3 .eac3 .dts .flac .wav .wave .ogg .oga .opus .wma
+.aiff .aif .ape .mka .amr .awb .ra .wv .tta .tak .spx .au .snd
+
+# Playlists (opened as a queue)
+.m3u .m3u8 .pls .xspf

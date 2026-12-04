@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Qt.labs.settings
 import ".."
 import "../components"
+import "../panels"
 
 Controls.ApplicationWindow {
     id: window
@@ -23,6 +24,7 @@ Controls.ApplicationWindow {
 
     property var mainWindow: null
     property string filter: ""
+    property int initialTab: 0
 
     Settings {
         id: uiSettings
@@ -60,9 +62,13 @@ Controls.ApplicationWindow {
 
         ColumnLayout {
             Layout.preferredWidth: Metrics.settingsSidebarWidth
+            Layout.minimumWidth: Metrics.settingsSidebarWidth
+            Layout.maximumWidth: Metrics.settingsSidebarWidth
             Layout.fillHeight: true
+            spacing: Metrics.space2
             SearchField {
                 Layout.fillWidth: true
+                Layout.preferredHeight: Metrics.hitMedium
                 label: qsTr("Search settings")
                 onTextChanged: window.filter = text.toLowerCase()
             }
@@ -72,14 +78,15 @@ Controls.ApplicationWindow {
                 Layout.fillHeight: true
                 model: [
                     qsTr("General"), qsTr("Interface"), qsTr("Playback"), qsTr("Subtitles"),
-                    qsTr("Controls"), qsTr("Key bindings"), qsTr("Network"), qsTr("Advanced"),
-                    qsTr("Utilities")
+                    qsTr("Default apps"), qsTr("Controls"), qsTr("Key bindings"), qsTr("Network"),
+                    qsTr("Advanced"), qsTr("Utilities")
                 ]
-                currentIndex: 0
+                currentIndex: window.initialTab
                 onSelected: {}
             }
             Controls.Button {
                 Layout.fillWidth: true
+                Layout.preferredHeight: Metrics.hitMedium
                 text: qsTr("Reset this tab")
                 flat: true
                 onClicked: {
@@ -110,7 +117,8 @@ Controls.ApplicationWindow {
                 anchors.fill: parent
                 anchors.margins: Metrics.space4
                 contentHeight: generalPane.implicitHeight + interfacePane.implicitHeight
-                               + playbackPane.implicitHeight + subtitlePane.implicitHeight + Metrics.space8
+                               + playbackPane.implicitHeight + subtitlePane.implicitHeight
+                               + defaultAppsPane.implicitHeight + Metrics.space8
                 clip: true
 
                 ColumnLayout {
@@ -288,8 +296,19 @@ Controls.ApplicationWindow {
                         }
                     }
 
+                    ColumnLayout {
+                        id: defaultAppsPane
+                        visible: tabList.currentIndex === 4
+                        width: parent.width
+                        spacing: Metrics.space2
+                        DefaultAppsPanel {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 560
+                        }
+                    }
+
                     EmptyState {
-                        visible: tabList.currentIndex >= 4
+                        visible: tabList.currentIndex >= 5
                         Layout.fillWidth: true
                         glyph: "settings"
                         title: qsTr("More settings coming next")

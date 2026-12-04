@@ -1,8 +1,0 @@
-# Lumina file associations (installer + per-user registration)
-# Extensions separated by whitespace or newlines. Do not add duplicates.
-
-.mp4 .m4v .mkv .webm .avi .mov .mpg .mpeg .m2ts .mts .ts .vob .ogv
-.3gp .3g2 .flv .f4v .wmv .asf .rm .rmvb .divx .xvid .mxf .mp2 .mpa .m2v .m4p .ogm
-.mp3 .m4a .aac .ac3 .eac3 .dts .flac .wav .wave .ogg .opus .wma .aiff .aif .ape .mka
-.mid .midi .amr .awb .ra
-.m3u .m3u8 .pls .xspf

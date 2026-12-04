@@ -1,0 +1,35 @@
+#include <windows.h>
+
+// Explorer, the taskbar, the Start menu and the installer read the icon and
+// version resource from the executable itself. The icon must therefore be
+// compiled in. Icon ids are referenced by the shell as index 0 of the group.
+1 ICON "icons/lumina.ico"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 0,1,0,0
+ PRODUCTVERSION 0,1,0,0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "Lumina"
+            VALUE "FileDescription", "Lumina media player"
+            VALUE "FileVersion", "0.1.0.0"
+            VALUE "InternalName", "Lumina"
+            VALUE "LegalCopyright", "Copyright (C) Lumina contributors"
+            VALUE "OriginalFilename", "Lumina.exe"
+            VALUE "ProductName", "Lumina"
+            VALUE "ProductVersion", "0.1.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

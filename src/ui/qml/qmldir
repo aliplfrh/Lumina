@@ -1,2 +1,4 @@
 singleton Theme 1.0 Theme.qml
 singleton Metrics 1.0 Metrics.qml
+singleton UiSettings 1.0 UiSettings.qml
+singleton ScreenHints 1.0 ScreenHints.qml

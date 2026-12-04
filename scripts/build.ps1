@@ -43,4 +43,5 @@ if ($Test) {
     & "$vs\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe" --test-dir "$root\build" --output-on-failure
     if ($LASTEXITCODE) { throw 'Controller tests failed.' }
     & "$PSScriptRoot\..\tests\acceptance.ps1"
+    & "$PSScriptRoot\..\tests\geometry.ps1"
 }

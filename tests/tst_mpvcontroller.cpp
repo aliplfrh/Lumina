@@ -118,6 +118,18 @@ private slots:
         QTRY_COMPARE(state.playlist().size(), 1);
     }
 
+    void videoDisplaySizeFollowsTheFile()
+    {
+        MpvController player(true);
+        PlayerState state(player);
+        QCOMPARE(state.videoWidth(), 0);
+        state.openFile(QStringLiteral(LUMINA_TEST_CLIP));
+        QTRY_VERIFY_WITH_TIMEOUT(state.videoWidth() > 0, 5000);
+        QCOMPARE(state.videoWidth(), 1280);
+        QCOMPARE(state.videoHeight(), 720);
+        QVERIFY(qAbs(state.videoAspect() - 16.0 / 9.0) < 0.01);
+    }
+
     void formattedTimeHandlesHoursAndInvalidValues()
     {
         QCOMPARE(PlayerState::formatTime(0), QString("00:00"));

@@ -85,6 +85,10 @@ MpvController::MpvController(bool headless, QObject *parent)
     observe("paused-for-cache", MPV_FORMAT_FLAG);
     observe("playlist", MPV_FORMAT_NODE);
     observe("track-list", MPV_FORMAT_NODE);
+    // Display size drives the player window aspect (S1 window sizing).
+    // dwidth/dheight are aliases for video-out-params/dw|dh; observing the node
+    // is reliable where sub-property observation is not.
+    observe("video-out-params", MPV_FORMAT_NODE);
     mpv_set_wakeup_callback(m_handle.get(), wakeup, this);
 }
 
@@ -132,6 +136,19 @@ void MpvController::openFile(const QString &path)
     command({"loadfile", url.isLocalFile() ? url.toLocalFile() : path, "replace"});
 }
 
+QVariant MpvController::property(const QString &name) const
+{
+    if (!m_handle)
+        return {};
+    mpv_node node{};
+    const auto encoded = name.toUtf8();
+    if (mpv_get_property(m_handle.get(), encoded.constData(), MPV_FORMAT_NODE, &node) < 0)
+        return {};
+    const QVariant value = nodeValue(node);
+    mpv_free_node_contents(&node);
+    return value;
+}
+
 void MpvController::drainEvents()
 {
     Q_ASSERT(QThread::currentThread() == thread());
@@ -162,6 +179,14 @@ void MpvController::drainEvents()
         }
         case MPV_EVENT_FILE_LOADED:
             emit fileLoaded();
+            break;
+        case MPV_EVENT_VIDEO_RECONFIG:
+            // The VO reconfigured: first frame, new file, crop or aspect
+            // override. Re-read the display size so the window can follow it.
+            if (const auto params = property(QStringLiteral("video-out-params"));
+                params.isValid()) {
+                emit propertyChanged(QStringLiteral("video-out-params"), params);
+            }
             break;
         case MPV_EVENT_COMMAND_REPLY:
             if (event->error < 0)
