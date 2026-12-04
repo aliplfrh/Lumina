@@ -1,0 +1,25 @@
+{
+    "blur": true,
+    "droppedFrames": 0,
+    "errors": [
+    ],
+    "eventsOnGuiThread": true,
+    "graphicsApi": "OpenGL",
+    "hwdec": "nvdec",
+    "milestone": "M0",
+    "mpv": "mpv v0.42.0-248-g97f1d5071",
+    "newVideoFramesPerSecond": 59.530213018321575,
+    "passed": true,
+    "pauseObserved": true,
+    "positionEvents": 539,
+    "qt": "6.8.3",
+    "renderCalls": 544,
+    "renderErrors": 0,
+    "resumeObserved": true,
+    "sampleSeconds": 8.012738,
+    "screenshotSaved": true,
+    "seekObserved": true,
+    "separateRenderThread": true,
+    "swapIntervalP95Ms": 17.0304,
+    "uiSwapsPerSecond": 65.27107213539242
+}

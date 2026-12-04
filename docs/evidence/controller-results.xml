@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuite name="MpvControllerTest" timestamp="2026&#x002D;12&#x002D;05T03:14:29" hostname="lip" tests="8" failures="0" errors="0" skipped="0" time="0.829">
+  <properties>
+    <property name="QTestVersion" value="6.8.3"/>
+    <property name="QtVersion" value="6.8.3"/>
+    <property name="QtBuild" value="Qt 6.8.3 (x86_64&#x002D;little_endian&#x002D;llp64 shared (dynamic) release build; by MSVC 2022)"/>
+  </properties>
+  <testcase name="initTestCase" classname="MpvControllerTest" time="0.000"/>
+  <testcase name="callbacksDeliverStateOnQtThread" classname="MpvControllerTest" time="0.120"/>
+  <testcase name="playbackAndExactSeek" classname="MpvControllerTest" time="0.552"/>
+  <testcase name="missingMediaReportsError" classname="MpvControllerTest" time="0.055">
+    <system-err>
+      <![CDATA[mpv/file: Cannot open file 'Z:\lumina-nonexistent-test-file-8291.mp4': No such file or directory]]>
+      <![CDATA[mpv/stream: Failed to open Z:\lumina-nonexistent-test-file-8291.mp4.]]>
+    </system-err>
+  </testcase>
+  <testcase name="invalidCommandReportsError" classname="MpvControllerTest" time="0.005"/>
+  <testcase name="asynchronousReplyErrorIsReported" classname="MpvControllerTest" time="0.054"/>
+  <testcase name="repeatedShutdownWithPendingCallbacks" classname="MpvControllerTest" time="0.039"/>
+  <testcase name="cleanupTestCase" classname="MpvControllerTest" time="0.000"/>
+</testsuite>
