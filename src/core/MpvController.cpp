@@ -1,0 +1,157 @@
+#include "MpvController.h"
+
+#include <QDebug>
+#include <QThread>
+#include <QUrl>
+#include <stdexcept>
+#include <vector>
+
+namespace {
+void check(int result, const char *operation)
+{
+    if (result < 0) {
+        throw std::runtime_error(std::string(operation) + ": " + mpv_error_string(result));
+    }
+}
+}
+
+void MpvHandleDeleter::operator()(mpv_handle *handle) const noexcept
+{
+    if (handle)
+        mpv_terminate_destroy(handle);
+}
+
+MpvController::MpvController(bool headless, QObject *parent)
+    : QObject(parent), m_handle(mpv_create(), MpvHandleDeleter{})
+{
+    if (!m_handle)
+        throw std::runtime_error("mpv_create failed");
+    auto option = [this](const char *key, const char *value) {
+        check(mpv_set_option_string(m_handle.get(), key, value), key);
+    };
+    // M0 is isolated from user configuration so the spike is reproducible.
+    option("config", "no");
+    option("vo", headless ? "null" : "libmpv");
+    option("hwdec", "auto-safe");
+    option("idle", "yes");
+    option("keep-open", "yes");
+    option("force-window", "no");
+    option("osc", "no");
+    option("osd-bar", "no");
+    option("input-default-bindings", "no");
+    option("input-vo-keyboard", "no");
+    option("cursor-autohide", "no");
+    option("save-position-on-quit", "no");
+    // No blocking wait for the video clock on Qt's rendering thread (render.h).
+    option("video-timing-offset", "0");
+    if (headless)
+        option("ao", "null");
+    check(mpv_initialize(m_handle.get()), "mpv_initialize");
+    check(mpv_request_log_messages(m_handle.get(), "warn"), "mpv_request_log_messages");
+    observe("pause", MPV_FORMAT_FLAG);
+    observe("time-pos", MPV_FORMAT_DOUBLE);
+    observe("duration", MPV_FORMAT_DOUBLE);
+    observe("media-title", MPV_FORMAT_STRING);
+    observe("hwdec-current", MPV_FORMAT_STRING);
+    observe("mpv-version", MPV_FORMAT_STRING);
+    observe("frame-drop-count", MPV_FORMAT_INT64);
+    observe("idle-active", MPV_FORMAT_FLAG);
+    mpv_set_wakeup_callback(m_handle.get(), wakeup, this);
+}
+
+MpvController::~MpvController()
+{
+    mpv_set_wakeup_callback(m_handle.get(), nullptr, nullptr);
+}
+
+void MpvController::observe(const char *name, mpv_format format)
+{
+    check(mpv_observe_property(m_handle.get(), 0, name, format), name);
+}
+
+void MpvController::wakeup(void *context)
+{
+    auto *self = static_cast<MpvController *>(context);
+    if (!self->m_wakeupPending.exchange(true))
+        QMetaObject::invokeMethod(self, &MpvController::drainEvents, Qt::QueuedConnection);
+}
+
+void MpvController::command(const QStringList &arguments)
+{
+    Q_ASSERT(QThread::currentThread() == thread());
+    if (arguments.isEmpty()) {
+        emit errorOccurred(tr("The playback command is empty."));
+        return;
+    }
+    std::vector<QByteArray> storage;
+    storage.reserve(static_cast<size_t>(arguments.size()));
+    for (const auto &argument : arguments)
+        storage.push_back(argument.toUtf8());
+    std::vector<const char *> pointers;
+    pointers.reserve(storage.size() + 1);
+    for (const auto &argument : storage)
+        pointers.push_back(argument.constData());
+    pointers.push_back(nullptr);
+    const int result = mpv_command_async(m_handle.get(), m_nextRequest++, pointers.data());
+    if (result < 0)
+        emit errorOccurred(tr("Playback command failed: %1").arg(QString::fromUtf8(mpv_error_string(result))));
+}
+
+void MpvController::openFile(const QString &path)
+{
+    const QUrl url(path);
+    command({"loadfile", url.isLocalFile() ? url.toLocalFile() : path, "replace"});
+}
+
+void MpvController::drainEvents()
+{
+    Q_ASSERT(QThread::currentThread() == thread());
+    m_wakeupPending.store(false);
+    while (true) {
+        const auto *event = mpv_wait_event(m_handle.get(), 0);
+        if (event->event_id == MPV_EVENT_NONE)
+            break;
+        switch (event->event_id) {
+        case MPV_EVENT_PROPERTY_CHANGE: {
+            const auto *property = static_cast<mpv_event_property *>(event->data);
+            if (!property->data)
+                break;
+            QVariant value;
+            switch (property->format) {
+            case MPV_FORMAT_FLAG: value = *static_cast<int *>(property->data) != 0; break;
+            case MPV_FORMAT_DOUBLE: value = *static_cast<double *>(property->data); break;
+            case MPV_FORMAT_INT64: value = QVariant::fromValue(*static_cast<int64_t *>(property->data)); break;
+            case MPV_FORMAT_STRING: value = QString::fromUtf8(*static_cast<char **>(property->data)); break;
+            default: break;
+            }
+            if (value.isValid())
+                emit propertyChanged(QString::fromUtf8(property->name), value);
+            break;
+        }
+        case MPV_EVENT_FILE_LOADED:
+            emit fileLoaded();
+            break;
+        case MPV_EVENT_COMMAND_REPLY:
+            if (event->error < 0)
+                emit errorOccurred(tr("Playback command failed: %1").arg(QString::fromUtf8(mpv_error_string(event->error))));
+            break;
+        case MPV_EVENT_END_FILE: {
+            const auto *end = static_cast<mpv_event_end_file *>(event->data);
+            if (end->reason == MPV_END_FILE_REASON_ERROR)
+                emit errorOccurred(tr("Could not play this file: %1").arg(QString::fromUtf8(mpv_error_string(end->error))));
+            break;
+        }
+        case MPV_EVENT_LOG_MESSAGE: {
+            const auto *log = static_cast<mpv_event_log_message *>(event->data);
+            qWarning().noquote() << QStringLiteral("mpv/%1: %2")
+                .arg(QString::fromUtf8(log->prefix), QString::fromUtf8(log->text).trimmed());
+            break;
+        }
+        case MPV_EVENT_SHUTDOWN:
+            emit shutdownRequested();
+            break;
+        default:
+            break;
+        }
+    }
+}
