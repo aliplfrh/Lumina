@@ -23,6 +23,19 @@ class PlayerState : public QObject
     Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged)
 public:
     explicit PlayerState(MpvController &controller, QObject *parent = nullptr);
+    // Preview-only state: no mpv core, values supplied by the harness.
+    explicit PlayerState(QObject *parent = nullptr);
+    void setPreviewPaused(bool value);
+    void setPreviewPosition(double value);
+    void setPreviewDuration(double value);
+    void setPreviewTitle(const QString &value);
+    void setPreviewVolume(double value);
+    void setPreviewMuted(bool value);
+    void setPreviewSpeed(double value);
+    void setPreviewHasMedia(bool value);
+    void setPreviewBuffering(bool value);
+    void setPreviewPlaylist(const QVariantList &value);
+    void setPreviewTracks(const QVariantList &value);
     bool paused() const { return m_paused; }
     double position() const { return m_position; }
     double duration() const { return m_duration; }
@@ -67,7 +80,7 @@ signals:
     void toastRequested(const QString &text);
 
 private:
-    MpvController &m_controller;
+    MpvController *m_controller = nullptr;
     bool m_paused = false;
     double m_position = 0.0;
     double m_duration = 0.0;

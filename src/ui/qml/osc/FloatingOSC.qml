@@ -17,7 +17,7 @@ Item {
     signal playlistRequested()
     signal settingsRequested()
     objectName: "floatingOSC"
-    height: Theme.oscHeight
+    height: Metrics.oscHeight
 
     HoverHandler { id: hover }
     ShaderEffectSource {
@@ -34,7 +34,7 @@ Item {
         id: mask
         width: control.width
         height: control.height
-        radius: Theme.oscRadius
+        radius: Metrics.radiusOSC
         color: "white"
         layer.enabled: true
         visible: false
@@ -44,7 +44,7 @@ Item {
         source: capture
         blurEnabled: true
         blur: 1.0
-        blurMax: Theme.oscBlurRadius
+        blurMax: Metrics.oscBlurRadius
         autoPaddingEnabled: false
         maskEnabled: true
         maskSource: mask
@@ -53,13 +53,13 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: control.blurEnabled ? Theme.oscBg : "#EE1C1C1E"
-        radius: Theme.oscRadius
+        radius: Metrics.radiusOSC
         border.width: 1
-        border.color: Theme.oscBorder
+        border.color: Theme.stroke
     }
 
     Item {
-        x: Theme.oscPadding - 3
+        x: Metrics.oscPadding - 3
         y: 5
         width: parent.width - 2 * x
         height: 40
@@ -141,7 +141,7 @@ Item {
 
     Text {
         id: elapsed
-        x: Theme.oscPadding + 2
+        x: Metrics.oscPadding + 2
         y: 48
         height: 18
         text: Player.formatTime(seek.pressed ? seek.value : Player.position)
@@ -163,7 +163,7 @@ Item {
         id: remaining
         objectName: "remainingTime"
         anchors.right: parent.right
-        anchors.rightMargin: Theme.oscPadding
+        anchors.rightMargin: Metrics.oscPadding
         y: 45
         height: 24
         width: Math.max(34, timeText.implicitWidth)

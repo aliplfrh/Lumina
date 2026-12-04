@@ -1,9 +1,12 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
+import QtQuick.Effects
 import QtQuick.Layouts
 import Lumina 1.0
 import "osc"
+import "components"
+import "panels"
 
 ApplicationWindow {
     id: window
@@ -31,11 +34,22 @@ ApplicationWindow {
     property bool stayOnTop: false
     property bool controlsAwake: false
     property bool pipMode: false
+    property bool dockTitleBar: false
+    property bool edgeToEdge: true
+    property bool reduceEffects: false
+    property bool dockOSC: false
+    property string osdText: ""
     property rect savedGeometry: Qt.rect(0, 0, 960, 600)
     property string toastText: ""
+    property string lastPath: ""
+    property var chapters: typeof PreviewMode !== "undefined" && PreviewMode
+        ? [{ time: 7, title: qsTr("Opening") }, { time: 18, title: qsTr("Chapter 2") }] : []
+    property bool rightPanelOpen: false
+    property bool leftPanelOpen: false
+    property int rightPanelIndex: 0
     readonly property bool fullscreen: visibility === Window.FullScreen
     readonly property bool menuOpen: tracksMenu.opened || settingsMenu.opened
-                                    || playlistDrawer.opened || fileDialog.visible
+                                    || window.rightPanelOpen || window.leftPanelOpen || fileDialog.visible
                                     || subtitleDialog.visible || contextMenu.opened
     readonly property bool controlsShown: SmokeTest || keepControls || controlsAwake
                                           || Player.paused || !Player.hasMedia
@@ -69,7 +83,18 @@ ApplicationWindow {
         Chrome.setAlwaysOnTop(pipMode || stayOnTop)
         revealControls()
     }
+    function showRightPanel(index) {
+        if (window.rightPanelOpen && window.rightPanelIndex === index)
+            window.rightPanelOpen = false
+        else {
+            window.rightPanelIndex = index
+            window.rightPanelOpen = true
+        }
+        window.revealControls()
+    }
     function openMedia(urls) {
+        if (urls.length && !/\.(srt|ass|ssa|vtt|sub)$/i.test(urls[0].toString()))
+            window.lastPath = urls[0].toString()
         if (urls.length === 1 && /\.(srt|ass|ssa|vtt|sub)$/i.test(urls[0].toString()) && Player.hasMedia)
             Player.addSubtitle(urls[0].toString())
         else
@@ -79,19 +104,24 @@ ApplicationWindow {
     onStayOnTopChanged: Chrome.setAlwaysOnTop(pipMode || stayOnTop)
 
     Timer { id: autoHide; interval: Theme.autoHideMs; onTriggered: window.controlsAwake = false }
-    Timer { id: toastTimer; interval: 1200; onTriggered: window.toastText = "" }
+    Timer { id: toastTimer; interval: Metrics.toastHoldMs; onTriggered: window.toastText = "" }
+    Timer { id: osdTimer; interval: Metrics.toastHoldMs; onTriggered: window.osdText = "" }
     Timer { id: clickTimer; interval: 220; onTriggered: Player.togglePause() }
     Connections {
         target: Player
-        function onToastRequested(text) { window.toastText = text; toastTimer.restart() }
+        function onToastRequested(text) {
+            window.toastText = text
+            window.osdText = text
+            toastTimer.restart()
+            osdTimer.restart()
+        }
         function onHasMediaChanged() { if (Player.hasMedia) window.controlsAwake = false }
     }
 
-    MpvRenderItem {
+    VideoSurface {
         id: video
-        objectName: "videoSurface"
         x: 0
-        y: window.fullscreen || window.pipMode ? 0 : Theme.titleBarHeight
+        y: window.fullscreen || window.pipMode || window.dockTitleBar ? 0 : Metrics.titleBarHeight
         width: parent.width
         height: parent.height - y
     }
@@ -190,11 +220,11 @@ ApplicationWindow {
         id: titleBar
         objectName: "titleBar"
         width: parent.width
-        height: Theme.titleBarHeight
+        height: Metrics.titleBarHeight
         color: Theme.titleBarBg
         opacity: window.chromeShown ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: Theme.fadeMs } }
+        Behavior on opacity { NumberAnimation { duration: window.chromeShown ? Metrics.fadeInMs : Metrics.fadeOutMs; easing.type: Easing.OutCubic } }
         MouseArea {
             anchors.fill: parent
             onPressed: window.startSystemMove()
@@ -246,13 +276,12 @@ ApplicationWindow {
                 }
             }
         }
-        Image {
+        FileIcon {
             id: fileIcon
             x: 85
             anchors.verticalCenter: parent.verticalCenter
-            width: 11
-            height: 14
-            source: "qrc:/icons/file.svg"
+            iconSize: 16
+            fileName: Player.title
             visible: Player.hasMedia
         }
         Text {
@@ -281,24 +310,56 @@ ApplicationWindow {
         }
     }
 
+    property Component playlistPanel: Component { PlaylistPanel { mainWindow: window } }
+    property Component quickSettingsPanel: Component { QuickSettingsPanel { mainWindow: window } }
+    property Component layoutPanel: Component { LayoutPanel { mainWindow: window } }
+    property Component pluginsPanel: Component { PluginsPanel { } }
+
+    Sidebar {
+        id: rightSidebar
+        edge: "right"
+        opened: window.rightPanelOpen
+        currentIndex: window.rightPanelIndex
+        onCurrentIndexChanged: window.rightPanelIndex = currentIndex
+        mainWindow: window
+        tabs: [
+            { label: qsTr("Playlist"), glyph: "playlist", panel: window.playlistPanel },
+            { label: qsTr("Settings"), glyph: "settings", panel: window.quickSettingsPanel },
+            { label: qsTr("Layout"), glyph: "layout", panel: window.layoutPanel },
+            { label: qsTr("Plugins"), glyph: "plugin", panel: window.pluginsPanel }
+        ]
+        onCloseRequested: window.rightPanelOpen = false
+    }
+    Sidebar {
+        id: leftSidebar
+        edge: "left"
+        opened: window.leftPanelOpen
+        mainWindow: window
+        tabs: [
+            { label: qsTr("Playlist"), glyph: "playlist", panel: window.playlistPanel },
+            { label: qsTr("Layout"), glyph: "layout", panel: window.layoutPanel }
+        ]
+        onCloseRequested: window.leftPanelOpen = false
+    }
+
     FloatingOSC {
         id: osc
         videoSource: video
-        width: Math.min(Theme.oscMaxWidth, Math.max(Theme.oscMinWidth, window.width * Theme.oscWidthRatio))
+        width: Math.min(Metrics.oscMaxWidth, Math.max(Metrics.oscMinWidth, window.width * Metrics.oscWidthRatio))
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: Math.min(Theme.oscBottomMargin, window.height * 0.16)
-        blurEnabled: window.blurEnabled
+        anchors.bottomMargin: Math.min(Metrics.oscBottomMargin, window.height * 0.16)
+        blurEnabled: window.blurEnabled && !window.reduceEffects
         fullscreen: window.fullscreen
         opacity: window.controlsShown && Player.hasMedia && !window.pipMode ? 1 : 0
         visible: opacity > 0
         enabled: opacity > 0.1
-        Behavior on opacity { NumberAnimation { duration: Theme.fadeMs; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: window.controlsShown ? Metrics.fadeInMs : Metrics.fadeOutMs; easing.type: Easing.OutCubic } }
         onFullscreenRequested: window.toggleFullscreen()
         onPipRequested: window.togglePip()
         onTracksRequested: tracksMenu.open()
-        onPlaylistRequested: playlistDrawer.opened ? playlistDrawer.close() : playlistDrawer.open()
-        onSettingsRequested: settingsMenu.open()
+        onPlaylistRequested: window.showRightPanel(0)
+        onSettingsRequested: window.showRightPanel(1)
     }
 
     Rectangle {
@@ -332,7 +393,7 @@ ApplicationWindow {
     DarkMenu {
         id: settingsMenu
         x: Math.min(window.width - width - 12, osc.x + osc.width - width)
-        y: Math.max(Theme.titleBarHeight + 8, osc.y - height - 8)
+        y: Math.max(Metrics.titleBarHeight + 8, osc.y - height - 8)
         MenuItem { text: qsTr("Open file…"); onTriggered: fileDialog.open() }
         MenuSeparator {}
         DarkMenu {
@@ -358,7 +419,7 @@ ApplicationWindow {
     DarkMenu {
         id: tracksMenu
         x: Math.min(window.width - width - 12, osc.x + osc.width - width)
-        y: Math.max(Theme.titleBarHeight + 8, osc.y - height - 8)
+        y: Math.max(Metrics.titleBarHeight + 8, osc.y - height - 8)
         MenuItem { text: qsTr("AUDIO & SUBTITLES"); enabled: false; font.pixelSize: 10 }
         Instantiator {
             model: Player.tracks.filter(function(track) { return track.type === "audio" || track.type === "sub" })
@@ -381,77 +442,46 @@ ApplicationWindow {
         MenuItem { text: qsTr("Open file…"); onTriggered: fileDialog.open() }
         MenuItem { text: Player.paused ? qsTr("Play") : qsTr("Pause"); enabled: Player.hasMedia; onTriggered: Player.togglePause() }
         MenuItem { text: qsTr("Fullscreen"); onTriggered: window.toggleFullscreen() }
-        MenuItem { text: qsTr("Playlist"); onTriggered: playlistDrawer.open() }
+        MenuItem { text: qsTr("Playlist"); onTriggered: window.showRightPanel(0) }
     }
 
-    Drawer {
-        id: playlistDrawer
-        width: Math.min(310, window.width * 0.6)
-        height: window.height - (window.fullscreen ? 0 : Theme.titleBarHeight)
-        y: window.fullscreen ? 0 : Theme.titleBarHeight
-        edge: Qt.RightEdge
-        modal: false
-        dim: false
-        interactive: false
-        background: Rectangle { color: "#F0262629"; border.color: "#38383C" }
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 14
-            spacing: 12
-            RowLayout {
-                Layout.fillWidth: true
-                Text { text: qsTr("Playlist"); color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true }
-                IconButton { glyph: "close"; label: qsTr("Close playlist"); onClicked: playlistDrawer.close() }
-            }
-            ListView {
-                id: playlistView
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                model: Player.playlist
-                spacing: 3
-                delegate: ItemDelegate {
-                    required property var modelData
-                    required property int index
-                    width: playlistView.width
-                    height: 42
-                    padding: 10
-                    text: modelData.label
-                    Accessible.name: text
-                    onClicked: Player.playIndex(index)
-                    background: Rectangle { radius: 6; color: modelData.current ? "#45454A" : parent.hovered ? "#36363A" : "transparent" }
-                    contentItem: Text {
-                        text: parent.text
-                        color: Theme.text
-                        font.pixelSize: 12
-                        elide: Text.ElideMiddle
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                }
-            }
-            Button { text: qsTr("Open files…"); Layout.fillWidth: true; onClicked: fileDialog.open() }
-        }
-    }
 
-    Rectangle {
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.margins: 24
-        anchors.topMargin: window.chromeShown ? Theme.titleBarHeight + 20 : 24
-        width: toastLabel.implicitWidth + 28
-        height: 40
-        radius: 8
-        color: "#D92A2A2D"
-        opacity: window.toastText ? 1 : 0
+    // S15 OSD: 24 px semibold value with soft shadow, top-left of the video.
+    Text {
+        id: osdLabel
+        anchors.left: video.left
+        anchors.top: video.top
+        anchors.margins: Metrics.space6
+        anchors.topMargin: window.chromeShown ? Metrics.space6 : Metrics.space6
+        text: window.osdText
+        color: "#FFFFFF"
+        font.family: Metrics.fontFamily
+        font.pixelSize: Metrics.fontOSD
+        font.weight: Font.DemiBold
+        opacity: window.osdText ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 160 } }
-        Text { id: toastLabel; anchors.centerIn: parent; text: window.toastText; color: Theme.text; font.pixelSize: 14 }
+        Behavior on opacity { NumberAnimation { duration: window.reduceEffects ? 0 : Metrics.toastInMs } }
+        layer.enabled: true
+        style: Text.Outline
+        styleColor: Qt.rgba(0, 0, 0, 0.6)
+    }
+
+    // S15 toast: one pill above the OSC with an optional action.
+    Toast {
+        id: actionToast
+        x: (window.width - width) / 2
+        y: window.height - (window.controlsShown ? Metrics.oscHeight + Metrics.oscBottomMargin : Metrics.space6)
+           - height - Metrics.space2
+        message: window.toastText
+        visible: window.toastText !== ""
+        onVisibleChanged: visible ? open() : close()
+        onActionTriggered: { /* hooked by surfaces that need an action */ }
     }
     BusyIndicator { anchors.centerIn: video; running: Player.buffering; visible: running; width: 42; height: 42 }
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
-        anchors.topMargin: Theme.titleBarHeight + 22
+        anchors.topMargin: Metrics.titleBarHeight + 22
         width: Math.min(window.width - 48, 480)
         height: errorLabel.implicitHeight + 28
         radius: 8
@@ -466,6 +496,18 @@ ApplicationWindow {
             wrapMode: Text.Wrap
             font.pixelSize: 12
         }
+    }
+
+    Dialog {
+        id: errorDialog
+        anchors.centerIn: Overlay.overlay
+        titleText: qsTr("Playback error")
+        message: Player.error
+        detailText: Player.error
+        canRetry: window.lastPath !== ""
+        onRetried: Player.openFile(window.lastPath)
+        visible: Player.error.length > 0
+        onVisibleChanged: visible ? open() : close()
     }
 
     // Native resize gestures preserve Windows snapping and multi-monitor behavior.
@@ -506,7 +548,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Q"; onActivated: window.close() }
     Shortcut { sequence: "F"; onActivated: window.toggleFullscreen() }
     Shortcut { sequence: "Alt+Return"; onActivated: window.toggleFullscreen() }
-    Shortcut { sequence: "Escape"; onActivated: { if (window.pipMode) window.togglePip(); else if (window.fullscreen) window.showNormal(); else playlistDrawer.close() } }
+    Shortcut { sequence: "Escape"; onActivated: { if (window.pipMode) window.togglePip(); else if (window.fullscreen) window.showNormal(); else if (window.rightPanelOpen || window.leftPanelOpen) { window.rightPanelOpen = false; window.leftPanelOpen = false } } }
     Shortcut { sequence: "P"; onActivated: window.togglePip() }
     Shortcut { sequence: "T"; onActivated: window.stayOnTop = !window.stayOnTop }
     Shortcut { sequence: "M"; onActivated: Player.toggleMute() }
@@ -519,6 +561,8 @@ ApplicationWindow {
     Shortcut { sequence: "Backspace"; onActivated: Player.setSpeed(1) }
     Shortcut { sequence: "."; onActivated: Player.frameStep() }
     Shortcut { sequence: ","; onActivated: Player.frameStep(true) }
-    Shortcut { sequence: "Ctrl+L"; onActivated: playlistDrawer.opened ? playlistDrawer.close() : playlistDrawer.open() }
+    Shortcut { sequence: "Ctrl+L"; onActivated: window.showRightPanel(0) }
+    Shortcut { sequence: "Ctrl+;"; onActivated: window.showRightPanel(1) }
+    Shortcut { sequence: "Ctrl+Shift+L"; onActivated: window.showRightPanel(2) }
     Shortcut { sequence: "Ctrl+P"; onActivated: settingsMenu.open() }
 }

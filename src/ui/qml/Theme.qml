@@ -1,35 +1,84 @@
 pragma Singleton
 import QtQuick
 
+/* All colour tokens from UI-PRD section 2.1. Light tokens exist so the
+   appearance can be swapped in v2; only Dark is shipped and verified. */
 QtObject {
-    readonly property color windowBg: "#000000"
+    id: theme
+
+    property bool useLight: false
+
+    readonly property QtObject dark: QtObject {
+        readonly property color bgWindow: "#000000"
+        readonly property color bgWindowSecondary: "#1E1E1E"
+        readonly property color bgPanel: Qt.rgba(30 / 255, 30 / 255, 32 / 255, 0.72)
+        readonly property color bgOSC: Qt.rgba(28 / 255, 28 / 255, 30 / 255, 0.55)
+        readonly property color bgTitleBar: Qt.rgba(40 / 255, 40 / 255, 42 / 255, 0.80)
+        readonly property color bgControl: Qt.rgba(1, 1, 1, 0.08)
+        readonly property color bgControlHover: Qt.rgba(1, 1, 1, 0.14)
+        readonly property color bgControlPressed: Qt.rgba(1, 1, 1, 0.20)
+        readonly property color stroke: Qt.rgba(1, 1, 1, 0.08)
+        readonly property color textPrimary: "#F2F2F2"
+        readonly property color textSecondary: "#B8B8BC"
+        readonly property color textTertiary: "#8A8A90"
+        readonly property color accent: "#0A84FF"
+        readonly property color danger: "#FF453A"
+        readonly property color shadowWindow: Qt.rgba(0, 0, 0, 0.5)
+        readonly property color menu: "#29292C"
+    }
+
+    readonly property QtObject light: QtObject {
+        readonly property color bgWindow: "#000000"
+        readonly property color bgWindowSecondary: "#F2F2F7"
+        readonly property color bgPanel: Qt.rgba(250 / 255, 250 / 255, 252 / 255, 0.78)
+        readonly property color bgOSC: Qt.rgba(250 / 255, 250 / 255, 252 / 255, 0.62)
+        readonly property color bgTitleBar: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.82)
+        readonly property color bgControl: Qt.rgba(0, 0, 0, 0.06)
+        readonly property color bgControlHover: Qt.rgba(0, 0, 0, 0.11)
+        readonly property color bgControlPressed: Qt.rgba(0, 0, 0, 0.16)
+        readonly property color stroke: Qt.rgba(0, 0, 0, 0.10)
+        readonly property color textPrimary: "#161618"
+        readonly property color textSecondary: "#4A4A50"
+        readonly property color textTertiary: "#6E6E76"
+        readonly property color accent: "#0078D4"
+        readonly property color danger: "#C42B1C"
+        readonly property color shadowWindow: Qt.rgba(0, 0, 0, 0.28)
+        readonly property color menu: "#FFFFFF"
+    }
+
+    readonly property QtObject c: useLight ? light : dark
+
+    readonly property color bgWindow: c.bgWindow
+    readonly property color bgWindowSecondary: c.bgWindowSecondary
+    readonly property color bgPanel: c.bgPanel
+    readonly property color bgOSC: c.bgOSC
+    readonly property color bgTitleBar: c.bgTitleBar
+    readonly property color bgControl: c.bgControl
+    readonly property color bgControlHover: c.bgControlHover
+    readonly property color bgControlPressed: c.bgControlPressed
+    readonly property color stroke: c.stroke
+    readonly property color textPrimary: c.textPrimary
+    readonly property color textSecondary: c.textSecondary
+    readonly property color textTertiary: c.textTertiary
+    readonly property color accent: c.accent
+    readonly property color danger: c.danger
+    readonly property color shadowWindow: c.shadowWindow
+
+    // Compatibility aliases used by earlier components.
+    readonly property color windowBg: bgWindow
     readonly property color titleBarBg: "#2C2C2E"
-    readonly property color titleText: "#E6E6E8"
-    readonly property int titleBarHeight: 36
-    readonly property int windowRadius: 14
-    readonly property color oscBg: Qt.rgba(28 / 255, 28 / 255, 30 / 255, 0.78)
-    readonly property color oscBorder: Qt.rgba(1, 1, 1, 0.10)
-    readonly property color text: "#EDEDED"
-    readonly property color secondaryText: "#C5C5CA"
-    readonly property color mutedText: "#939398"
-    readonly property color iconColor: "#C6C6CC"
-    readonly property color iconHover: "#FFFFFF"
-    readonly property color iconDisabled: "#626268"
+    readonly property color titleText: textPrimary
+    readonly property color oscBg: bgOSC
+    readonly property color oscBorder: stroke
+    readonly property color text: textPrimary
+    readonly property color secondaryText: textSecondary
+    readonly property color mutedText: textTertiary
+    readonly property color iconColor: textSecondary
+    readonly property color iconHover: textPrimary
+    readonly property color iconDisabled: Qt.rgba(1, 1, 1, 0.25)
     readonly property color track: Qt.rgba(1, 1, 1, 0.21)
-    readonly property color elapsed: "#BDBDC3"
-    readonly property color hoverBg: Qt.rgba(1, 1, 1, 0.08)
-    readonly property color menuBg: "#29292C"
-    readonly property int oscRadius: 12
-    readonly property int oscHeight: 76
-    readonly property int oscMinWidth: 420
-    readonly property int oscMaxWidth: 560
-    readonly property real oscWidthRatio: 0.76
-    readonly property int oscBottomMargin: 72
-    readonly property int oscPadding: 14
-    readonly property int oscBlurRadius: 40
-    readonly property int blurDownsample: 4
-    readonly property int iconSize: 16
-    readonly property int fadeMs: 250
-    readonly property int autoHideMs: 2500
-    readonly property string fontFamily: "Segoe UI Variable Text"
+    readonly property color elapsed: textSecondary
+    readonly property color hoverBg: bgControlHover
+    readonly property color menuBg: c.menu
+    readonly property color highlight: accent
 }
