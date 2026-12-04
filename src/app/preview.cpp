@@ -1,0 +1,123 @@
+#include "core/MpvRenderItem.h"
+#include "core/PlayerState.h"
+#include "WindowChrome.h"
+
+#include <QCommandLineParser>
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QQmlComponent>
+#include <QQmlContext>
+#include <QQmlError>
+#include <QSGRendererInterface>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QScreen>
+#include <QTimer>
+#include <QUrl>
+#include <QVariantMap>
+#include <QVariantList>
+#include <cstdio>
+
+int main(int argc, char **argv)
+{
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
+    QQuickStyle::setStyle("Basic");
+    QGuiApplication app(argc, argv);
+    QCoreApplication::setApplicationName("Lumina UI preview");
+    QCommandLineParser parser;
+    parser.addHelpOption();
+    parser.addOption({"size", "Window size in WxH.", "WxH", "1280x720"});
+    parser.addOption({"screenshot", "Save the rendered surface and exit.", "path"});
+    parser.addPositionalArgument("qml", "Preview QML file.", "[qml]");
+    parser.process(app);
+
+    const QStringList positional = parser.positionalArguments();
+    const QString qmlFile = positional.isEmpty() ? QStringLiteral("qrc:/preview/Gallery.qml") : positional.first();
+    const auto sizeText = parser.value("size");
+    const auto sizeParts = sizeText.split('x');
+    const int width = sizeParts.size() == 2 ? sizeParts.at(0).toInt() : 1280;
+    const int height = sizeParts.size() == 2 ? sizeParts.at(1).toInt() : 720;
+
+    PlayerState player;
+    player.setPreviewHasMedia(true);
+    player.setPreviewTitle("globe.mp4");
+    player.setPreviewDuration(31);
+    player.setPreviewPosition(8);
+    player.setPreviewPaused(true);
+    player.setPreviewVolume(64);
+    player.setPreviewSpeed(1);
+
+    QVariantList playlist;
+    playlist.append(QVariantMap{{"title", "globe.mp4"}, {"label", "globe.mp4"},
+                                {"duration", 31.0}, {"current", true}});
+    playlist.append(QVariantMap{{"title", "city.mp4"}, {"label", "city.mp4"},
+                                {"duration", 125.0}, {"current", false}});
+    playlist.append(QVariantMap{{"title", "concert.flac"}, {"label", "concert.flac"},
+                                {"duration", 224.0}, {"current", false}});
+    player.setPreviewPlaylist(playlist);
+
+    QVariantList tracks;
+    tracks.append(QVariantMap{{"type", "audio"}, {"id", 1}, {"selected", true},
+                              {"label", "AAC · 2 ch · eng"}});
+    tracks.append(QVariantMap{{"type", "audio"}, {"id", 2}, {"selected", false},
+                              {"label", "AC3 · 6 ch · jpn"}});
+    tracks.append(QVariantMap{{"type", "sub"}, {"id", 1}, {"selected", true},
+                              {"label", "English · eng"}});
+    tracks.append(QVariantMap{{"type", "sub"}, {"id", 2}, {"selected", false},
+                              {"label", "Indonesian · ind"}});
+    player.setPreviewTracks(tracks);
+
+    WindowChrome chrome;
+    QQmlApplicationEngine engine;
+    qmlRegisterType<MpvRenderItem>("Lumina", 1, 0, "MpvRenderItem");
+    engine.rootContext()->setContextProperty("Player", &player);
+    engine.rootContext()->setContextProperty("Chrome", &chrome);
+    engine.rootContext()->setContextProperty("SmokeTest", false);
+    engine.rootContext()->setContextProperty("PreviewMode", true);
+    QQmlComponent component(&engine, QUrl(qmlFile));
+    if (component.isError()) {
+        for (const QQmlError &error : component.errors())
+            std::fprintf(stderr, "QML %s:%d: %s\n", qPrintable(error.url().toString()),
+                         error.line(), qPrintable(error.description()));
+        return 2;
+    }
+    QObject *root = component.create();
+    if (!root) {
+        std::fprintf(stderr, "Could not create preview: %s\n", qPrintable(qmlFile));
+        return 2;
+    }
+    root->setParent(&engine);
+    auto *window = qobject_cast<QQuickWindow *>(root);
+    if (!window) {
+        std::fprintf(stderr, "Preview root is not a window: %s\n", qPrintable(qmlFile));
+        return 2;
+    }
+    chrome.attach(window);
+    window->resize(width, height);
+    window->show();
+    if (qEnvironmentVariableIsSet("LUMINA_PREVIEW_DEBUG")) {
+        const auto children = window->findChildren<QQuickItem *>();
+        for (QQuickItem *child : children) {
+            if (child->objectName().startsWith("videoSurface") || child->objectName().startsWith("floatingOSC")
+                || child->objectName().startsWith("titleBar")) {
+                std::fprintf(stderr, "DEBUG %s x=%f y=%f w=%f h=%f visible=%d\n",
+                             qPrintable(child->objectName()), child->x(), child->y(),
+                             child->width(), child->height(), child->isVisible());
+            }
+        }
+    }
+
+    if (parser.isSet("screenshot")) {
+        const QString path = parser.value("screenshot");
+        QTimer::singleShot(350, &app, [window, path, &app] {
+            const auto image = window->grabWindow();
+            if (!image.save(path)) {
+                std::fprintf(stderr, "Could not save preview screenshot: %s\n", qPrintable(path));
+                app.exit(3);
+                return;
+            }
+            app.exit(0);
+        });
+    }
+    return app.exec();
+}

@@ -15,17 +15,17 @@ QString mediaPath(const QString &path)
 }
 
 PlayerState::PlayerState(MpvController &controller, QObject *parent)
-    : QObject(parent), m_controller(controller)
+    : QObject(parent), m_controller(&controller)
 {
     connect(&controller, &MpvController::propertyChanged, this,
         [this](const QString &name, const QVariant &value) {
             if (name == "pause" && m_paused != value.toBool()) {
                 m_paused = value.toBool();
                 emit pausedChanged();
-            } else if (name == "time-pos" && m_position != value.toDouble()) {
+            } else if (name == "time-pos" && value.isValid() && m_position != value.toDouble()) {
                 m_position = value.toDouble();
                 emit positionChanged();
-            } else if (name == "duration" && m_duration != value.toDouble()) {
+            } else if (name == "duration" && value.isValid() && m_duration != value.toDouble()) {
                 m_duration = value.toDouble();
                 emit durationChanged();
             } else if (name == "media-title" && m_title != value.toString()) {
@@ -77,16 +77,97 @@ PlayerState::PlayerState(MpvController &controller, QObject *parent)
     });
 }
 
+PlayerState::PlayerState(QObject *parent) : QObject(parent), m_controller(nullptr)
+{
+}
+
+void PlayerState::setPreviewPaused(bool value)
+{
+    if (m_paused == value) return;
+    m_paused = value;
+    emit pausedChanged();
+}
+
+void PlayerState::setPreviewPosition(double value)
+{
+    if (qFuzzyCompare(m_position, value)) return;
+    m_position = value;
+    emit positionChanged();
+}
+
+void PlayerState::setPreviewDuration(double value)
+{
+    if (qFuzzyCompare(m_duration, value)) return;
+    m_duration = value;
+    emit durationChanged();
+}
+
+void PlayerState::setPreviewTitle(const QString &value)
+{
+    if (m_title == value) return;
+    m_title = value;
+    emit titleChanged();
+}
+
+void PlayerState::setPreviewVolume(double value)
+{
+    if (qFuzzyCompare(m_volume, value)) return;
+    m_volume = value;
+    emit volumeChanged();
+}
+
+void PlayerState::setPreviewMuted(bool value)
+{
+    if (m_muted == value) return;
+    m_muted = value;
+    emit mutedChanged();
+}
+
+void PlayerState::setPreviewSpeed(double value)
+{
+    if (qFuzzyCompare(m_speed, value)) return;
+    m_speed = value;
+    emit speedChanged();
+}
+
+void PlayerState::setPreviewHasMedia(bool value)
+{
+    if (m_hasMedia == value) return;
+    m_hasMedia = value;
+    emit hasMediaChanged();
+}
+
+void PlayerState::setPreviewBuffering(bool value)
+{
+    if (m_buffering == value) return;
+    m_buffering = value;
+    emit bufferingChanged();
+}
+
+void PlayerState::setPreviewPlaylist(const QVariantList &value)
+{
+    m_playlist = value;
+    emit playlistChanged();
+}
+
+void PlayerState::setPreviewTracks(const QVariantList &value)
+{
+    m_tracks = value;
+    emit tracksChanged();
+}
+
 void PlayerState::togglePause()
 {
-    m_controller.command({"cycle", "pause"});
+    if (m_controller)
+        m_controller->command({"cycle", "pause"});
 }
 
 void PlayerState::openFile(const QString &path)
 {
     m_error.clear();
     emit errorChanged();
-    m_controller.openFile(path);
+    if (m_controller)
+        m_controller->openFile(path);
 }
 
 void PlayerState::openFiles(const QStringList &paths)
@@ -94,23 +175,26 @@ void PlayerState::openFiles(const QStringList &paths)
     if (paths.isEmpty())
         return;
     openFile(paths.first());
+    if (!m_controller)
+        return;
     for (qsizetype i = 1; i < paths.size(); ++i)
-        m_controller.command({"loadfile", mediaPath(paths[i]), "append"});
+        m_controller->command({"loadfile", mediaPath(paths[i]), "append"});
 }
 
 void PlayerState::seek(double seconds, bool exact)
 {
-    if (!std::isfinite(seconds) || m_duration <= 0)
+    if (!m_controller || !std::isfinite(seconds) || m_duration <= 0)
         return;
     const double position = std::clamp(seconds, 0.0, m_duration);
-    m_controller.command({"seek", QString::number(position, 'f', 3),
-                          exact ? "absolute+exact" : "absolute+keyframes"});
+    m_controller->command({"seek", QString::number(position, 'f', 3),
+                           exact ? "absolute+exact" : "absolute+keyframes"});
 }
 
 void PlayerState::seekRelative(double seconds)
 {
     if (std::isfinite(seconds) && m_hasMedia) {
-        m_controller.command({"seek", QString::number(seconds), "relative+exact"});
+        if (m_controller)
+            m_controller->command({"seek", QString::number(seconds), "relative+exact"});
         emit toastRequested(formatTime(std::clamp(m_position + seconds, 0.0, m_duration)));
     }
 }
@@ -120,13 +204,15 @@ void PlayerState::setVolume(double volume)
     if (!std::isfinite(volume))
         return;
     const auto bounded = std::clamp(volume, 0.0, 100.0);
-    m_controller.command({"set", "volume", QString::number(bounded)});
+    if (m_controller)
+        m_controller->command({"set", "volume", QString::number(bounded)});
     emit toastRequested(tr("Volume %1%").arg(qRound(bounded)));
 }
 
 void PlayerState::toggleMute()
 {
-    m_controller.command({"cycle", "mute"});
+    if (m_controller)
+        m_controller->command({"cycle", "mute"});
     emit toastRequested(m_muted ? tr("Sound on") : tr("Muted"));
 }
 
@@ -135,46 +221,49 @@ void PlayerState::setSpeed(double speed)
     if (!std::isfinite(speed))
         return;
     const auto bounded = std::clamp(speed, 0.25, 4.0);
-    m_controller.command({"set", "speed", QString::number(bounded)});
+    if (m_controller)
+        m_controller->command({"set", "speed", QString::number(bounded)});
     emit toastRequested(tr("Speed %1×").arg(bounded));
 }
 
 void PlayerState::playIndex(int index)
 {
-    if (index >= 0 && index < m_playlist.size())
-        m_controller.command({"set", "playlist-pos", QString::number(index)});
+    if (m_controller && index >= 0 && index < m_playlist.size())
+        m_controller->command({"set", "playlist-pos", QString::number(index)});
 }
 
 void PlayerState::removeIndex(int index)
 {
-    if (index >= 0 && index < m_playlist.size())
-        m_controller.command({"playlist-remove", QString::number(index)});
+    if (m_controller && index >= 0 && index < m_playlist.size())
+        m_controller->command({"playlist-remove", QString::number(index)});
 }
 
 void PlayerState::nextFile(bool previous)
 {
-    if (m_playlist.size() > 1)
-        m_controller.command({previous ? "playlist-prev" : "playlist-next", "weak"});
+    if (m_controller && m_playlist.size() > 1)
+        m_controller->command({previous ? "playlist-prev" : "playlist-next", "weak"});
 }
 
 void PlayerState::selectTrack(const QString &type, int id)
 {
     if (type != "audio" && type != "sub")
         return;
-    m_controller.command({"set", type == "audio" ? "aid" : "sid", id < 0 ? "no" : QString::number(id)});
+    if (m_controller)
+        m_controller->command({"set", type == "audio" ? "aid" : "sid",
+                               id < 0 ? "no" : QString::number(id)});
     emit toastRequested(type == "audio" ? tr("Audio track changed") : tr("Subtitle track changed"));
 }
 
 void PlayerState::addSubtitle(const QString &path)
 {
-    if (m_hasMedia)
-        m_controller.command({"sub-add", mediaPath(path), "select"});
+    if (m_controller && m_hasMedia)
+        m_controller->command({"sub-add", mediaPath(path), "select"});
 }
 
 void PlayerState::frameStep(bool backwards)
 {
-    if (m_hasMedia)
-        m_controller.command({backwards ? "frame-back-step" : "frame-step"});
+    if (m_controller && m_hasMedia)
+        m_controller->command({backwards ? "frame-back-step" : "frame-step"});
 }
 
 QString PlayerState::formatTime(double seconds)

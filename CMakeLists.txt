@@ -35,6 +35,18 @@ if(WIN32)
     target_link_libraries(lumina-spike PRIVATE dwmapi)
 endif()
 
+qt_add_executable(lumina-preview
+    src/app/preview.cpp
+    src/app/WindowChrome.cpp src/app/WindowChrome.h
+    src/core/MpvRenderItem.cpp src/core/MpvRenderItem.h
+    src/resources/qml.qrc)
+target_link_libraries(lumina-preview PRIVATE lumina_spike_core
+    Qt6::Gui Qt6::OpenGL Qt6::Quick Qt6::QuickControls2)
+set_target_properties(lumina-preview PROPERTIES OUTPUT_NAME LuminaPreview WIN32_EXECUTABLE FALSE)
+if(WIN32)
+    target_link_libraries(lumina-preview PRIVATE dwmapi)
+endif()
+
 qt_add_executable(tst_mpvcontroller tests/tst_mpvcontroller.cpp)
 set_target_properties(tst_mpvcontroller PROPERTIES WIN32_EXECUTABLE FALSE)
 target_link_libraries(tst_mpvcontroller PRIVATE lumina_spike_core Qt6::Test)
@@ -44,7 +56,7 @@ add_test(NAME mpv-controller COMMAND tst_mpvcontroller
     -o "${CMAKE_CURRENT_BINARY_DIR}/controller-results.xml,junitxml" -o -,txt)
 set_tests_properties(mpv-controller PROPERTIES TIMEOUT 45)
 
-foreach(target lumina_spike_core lumina-spike tst_mpvcontroller)
+foreach(target lumina_spike_core lumina-spike lumina-preview tst_mpvcontroller)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
     endif()
