@@ -7,6 +7,7 @@ import Lumina 1.0
 import "osc"
 import "components"
 import "panels"
+import "windows"
 
 ApplicationWindow {
     id: window
@@ -531,6 +532,28 @@ ApplicationWindow {
         }
     }
 
+    SettingsWindow {
+        id: settingsWindow
+        visible: false
+        mainWindow: window
+        transientParent: window
+    }
+    HistoryWindow {
+        id: historyWindow
+        visible: false
+        transientParent: window
+    }
+    InspectorWindow {
+        id: inspectorWindow
+        visible: false
+        transientParent: window
+    }
+    MusicModeWindow {
+        id: musicModeWindow
+        visible: false
+        transientParent: window
+    }
+
     FileDialog {
         id: fileDialog
         title: qsTr("Open a video")
@@ -564,5 +587,8 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+L"; onActivated: window.showRightPanel(0) }
     Shortcut { sequence: "Ctrl+;"; onActivated: window.showRightPanel(1) }
     Shortcut { sequence: "Ctrl+Shift+L"; onActivated: window.showRightPanel(2) }
-    Shortcut { sequence: "Ctrl+P"; onActivated: settingsMenu.open() }
+    Shortcut { sequence: "Ctrl+P"; onActivated: settingsWindow.show() }
+    Shortcut { sequence: "Ctrl+I"; onActivated: inspectorWindow.show() }
+    Shortcut { sequence: "Ctrl+Y"; onActivated: historyWindow.show() }
+    Shortcut { sequence: "Ctrl+Shift+M"; onActivated: musicModeWindow.show() }
 }
