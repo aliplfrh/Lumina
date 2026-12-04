@@ -1,0 +1,15 @@
+Provider: shinchiro/mpv-winbuild-cmake
+Release: 20261204
+Architecture: x86_64 (baseline, not x86_64-v3)
+Archive: mpv-dev-x86_64-20261204-git-97f1d50712.7z
+URL: https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261204/mpv-dev-x86_64-20261204-git-97f1d50712.7z
+Archive SHA256: eab23d8f7ccdc68e09c12372338a23fee8e279e6f74ddccc5b449cf2919ad201
+libmpv-2.dll SHA256: c9df787df3da482524d5156819b5dbd348fc7daa9b93f2d35f5dad234b1eb1ea
+Runtime mpv-version: mpv v0.42.0-248-g97f1d5071
+Client API: 2.7
+Retrieved: 2026-12-05
+
+Headers in include/mpv/ are unmodified files from the same archive.
+The DLL is present locally but excluded from Git.
+scripts/build.ps1 generates mpv.lib with the installed MSVC dumpbin/lib tools.
+The vendor's libmpv.dll.a is a MinGW import library, not used by this MSVC build.

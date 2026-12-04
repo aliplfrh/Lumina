@@ -1,0 +1,10 @@
+/build*/
+/.cache/
+/third_party/mpv/*.dll
+/third_party/mpv/*.a
+/third_party/mpv/*.lib
+/third_party/mpv/*.exp
+/third_party/mpv/*.def
+/tests/media/
+/aqtinstall.log
+*.user
