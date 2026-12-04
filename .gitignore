@@ -1,6 +1,7 @@
 /build*/
 /render*/
 /diff*/
+/dist/
 /.cache/
 /third_party/mpv/*.dll
 /third_party/mpv/*.a

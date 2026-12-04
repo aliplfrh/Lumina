@@ -2,6 +2,8 @@
   <qresource prefix="/qml">
     <file alias="Theme.qml">../ui/qml/Theme.qml</file>
     <file alias="Metrics.qml">../ui/qml/Metrics.qml</file>
+    <file alias="UiSettings.qml">../ui/qml/UiSettings.qml</file>
+    <file alias="ScreenHints.qml">../ui/qml/ScreenHints.qml</file>
     <file alias="qmldir">../ui/qml/qmldir</file>
     <file alias="Main.qml">../ui/qml/Main.qml</file>
     <file alias="VideoSurface.qml">../ui/qml/VideoSurface.qml</file>
@@ -38,6 +40,7 @@
     <file alias="Tooltip.qml">../ui/qml/components/Tooltip.qml</file>
   </qresource>
   <qresource prefix="/qml/panels">
+    <file alias="DefaultAppsPanel.qml">../ui/qml/panels/DefaultAppsPanel.qml</file>
     <file alias="LayoutPanel.qml">../ui/qml/panels/LayoutPanel.qml</file>
     <file alias="PlaylistPanel.qml">../ui/qml/panels/PlaylistPanel.qml</file>
     <file alias="PluginsPanel.qml">../ui/qml/panels/PluginsPanel.qml</file>
@@ -115,6 +118,12 @@
     <file alias="volume1.svg">./icons/volume1.svg</file>
     <file alias="volume2.svg">./icons/volume2.svg</file>
     <file alias="volume3.svg">./icons/volume3.svg</file>
+  </qresource>
+  <qresource prefix="/branding">
+    <file alias="lumina.png">icons/lumina.png</file>
+  </qresource>
+  <qresource prefix="/associations">
+    <file alias="file-associations.txt">file-associations.txt</file>
   </qresource>
   <qresource prefix="/icons/doc">
     <file alias="default-album-art.png">./icons/doc/default-album-art.png</file>
@@ -208,6 +217,7 @@
     <file alias="doc_wmv-32x32@2x.png">./icons/doc/doc_wmv-32x32@2x.png</file>
   </qresource>
   <qresource prefix="/preview">
+    <file alias="DefaultApps.qml">../../tools/preview/DefaultApps.qml</file>
     <file alias="Gallery.qml">../../tools/preview/Gallery.qml</file>
     <file alias="History.qml">../../tools/preview/History.qml</file>
     <file alias="Inspector.qml">../../tools/preview/Inspector.qml</file>
@@ -215,6 +225,7 @@
     <file alias="MusicMode.qml">../../tools/preview/MusicMode.qml</file>
     <file alias="OpenUrl.qml">../../tools/preview/OpenUrl.qml</file>
     <file alias="Settings.qml">../../tools/preview/Settings.qml</file>
+    <file alias="SettingsDefaultApps.qml">../../tools/preview/SettingsDefaultApps.qml</file>
     <file alias="Welcome.qml">../../tools/preview/Welcome.qml</file>
   </qresource>
 </RCC>

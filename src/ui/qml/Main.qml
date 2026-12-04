@@ -13,8 +13,8 @@ ApplicationWindow {
     id: window
     width: 960
     height: 600
-    minimumWidth: pipMode ? 280 : 500
-    minimumHeight: pipMode ? 158 : 300
+    minimumWidth: pipMode ? ScreenHints.minimumPipWidth : ScreenHints.minimumWidth
+    minimumHeight: pipMode ? ScreenHints.minimumPipHeight : ScreenHints.minimumHeight
     visible: false
     flags: Qt.Window | Qt.FramelessWindowHint
     color: Theme.windowBg
@@ -42,6 +42,12 @@ ApplicationWindow {
     property string oscPosition: "bottom"
     property string osdText: ""
     property rect savedGeometry: Qt.rect(0, 0, 960, 600)
+    property rect restoredGeometry: Qt.rect(0, 0, 0, 0)
+    property bool lockAspect: UiSettings.lockAspect
+    readonly property bool previewMode: typeof PreviewMode !== "undefined" && PreviewMode
+    readonly property bool chromeDocked: dockTitleBar && !fullscreen && !pipMode
+    readonly property int chromeHeight: chromeDocked ? Metrics.titleBarHeight : 0
+    readonly property bool hasVideoSize: Player.videoWidth > 0 && Player.videoHeight > 0
     property string toastText: ""
     property string lastPath: ""
     property var chapters: typeof PreviewMode !== "undefined" && PreviewMode
@@ -62,6 +68,161 @@ ApplicationWindow {
         controlsAwake = true
         autoHide.restart()
     }
+
+    // --- Window sizing (UI-PRD S1) ------------------------------------------
+    property bool pendingFit: false
+
+    function screenWorkArea() {
+        const rect = Chrome.workArea(window)
+        return rect && rect.width > 0 && rect.height > 0 ? rect : Qt.rect(0, 0, 1920, 1040)
+    }
+
+    function applyWindowGeometry(targetWidth, targetHeight, area) {
+        const bounds = area || screenWorkArea()
+        const w = Math.max(ScreenHints.minimumWidth, Math.round(targetWidth))
+        const h = Math.max(ScreenHints.minimumHeight + chromeHeight, Math.round(targetHeight))
+        const targetX = Math.round(bounds.x + (bounds.width - w) / 2)
+        const targetY = Math.round(bounds.y + (bounds.height - h) / 2)
+        const animated = UiSettings.animateWindowResize && !reduceEffects && !smokeTest
+        if (animated) {
+            resizeAnim.start(Qt.rect(x, y, width, height), Qt.rect(targetX, targetY, w, h))
+        } else {
+            width = w
+            height = h
+            x = targetX
+            y = targetY
+        }
+    }
+
+    /* Opens at the video's native size scaled to fit 80% of the work area.
+       "keep" leaves the current size alone; "screen" fills the area budget. */
+    function fitWindowToVideo() {
+        if (pipMode || fullscreen)
+            return
+        if (UiSettings.resizeOnOpen === "keep")
+            return
+        const area = screenWorkArea()
+        if (UiSettings.resizeOnOpen === "screen") {
+            const w = Math.max(ScreenHints.minimumWidth,
+                               Math.round(area.width * UiSettings.fitRatio))
+            const h = Math.max(ScreenHints.minimumHeight + chromeHeight,
+                               Math.round((area.height - chromeHeight) * UiSettings.fitRatio))
+            applyWindowGeometry(w, h + chromeHeight, area)
+            return
+        }
+        if (!hasVideoSize)
+            return
+        const size = ScreenHints.windowSizeFor(Player.videoWidth, Player.videoHeight,
+                                               area.width, area.height,
+                                               chromeHeight, UiSettings.fitRatio)
+        applyWindowGeometry(size.width, size.height, area)
+    }
+
+    /* Video > Window Size presets. factor <= 0 means Fit screen. */
+    function applySizePreset(factor) {
+        if (pipMode || fullscreen)
+            return
+        const area = screenWorkArea()
+        if (factor <= 0) {
+            const w = Math.round(area.width * UiSettings.fitRatio)
+            const h = Math.round((area.height - chromeHeight) * UiSettings.fitRatio)
+            applyWindowGeometry(w, h + chromeHeight, area)
+            return
+        }
+        const vw = hasVideoSize ? Player.videoWidth : 960
+        const vh = hasVideoSize ? Player.videoHeight : 540
+        const size = ScreenHints.scaledSize(vw, vh, factor)
+        applyWindowGeometry(size.width, size.height + chromeHeight, null)
+    }
+
+    function syncAspectLock() {
+        if (previewMode) {
+            Chrome.setAspectLock(false, 0, 0, 0)
+            return
+        }
+        Chrome.setAspectLock(lockAspect && !pipMode,
+                             hasVideoSize ? Player.videoWidth : 0,
+                             hasVideoSize ? Player.videoHeight : 0,
+                             chromeHeight)
+    }
+    onLockAspectChanged: syncAspectLock()
+    onChromeHeightChanged: syncAspectLock()
+    Component.onCompleted: syncAspectLock()
+
+    Connections {
+        target: Player
+        function onVideoSizeChanged() {
+            window.syncAspectLock()
+            if (window.pendingFit) {
+                window.pendingFit = false
+                fitWatch.stop()
+                window.fitWindowToVideo()
+            }
+        }
+        function onHasMediaChanged() { if (Player.hasMedia) window.controlsAwake = false }
+    }
+
+    /* The fit-on-open wait: dwidth/dheight arrive asynchronously after load and
+       may not change at all when the next file has the same shape, so poll for
+       a short while instead of relying on the size signal alone. */
+    Timer {
+        id: fitWatch
+        interval: 120
+        repeat: true
+        property int attempts: 0
+        onTriggered: {
+            attempts += 1
+            if (window.hasVideoSize || attempts >= 12) {
+                window.pendingFit = false
+                stop()
+                window.fitWindowToVideo()
+            }
+        }
+    }
+    onPendingFitChanged: {
+        if (pendingFit) {
+            fitWatch.attempts = 0
+            fitWatch.restart()
+        }
+    }
+
+    /* Animated resize on open. Width and height animate together so the video
+       never stretches mid-animation; no timer may block input (UI-PRD 2.6). */
+    QtObject {
+        id: resizeAnim
+        property real progress: 1
+        property rect fromRect: Qt.rect(0, 0, 0, 0)
+        property rect toRect: Qt.rect(0, 0, 0, 0)
+        onProgressChanged: applyFrame(progress)
+        function applyFrame(t) {
+            if (toRect.width <= 0)
+                return
+            window.width = Math.round(fromRect.width + (toRect.width - fromRect.width) * t)
+            window.height = Math.round(fromRect.height + (toRect.height - fromRect.height) * t)
+            window.x = Math.round(fromRect.x + (toRect.x - fromRect.x) * t)
+            window.y = Math.round(fromRect.y + (toRect.y - fromRect.y) * t)
+        }
+        function start(from, to) {
+            fromRect = from
+            toRect = to
+            progress = 0
+            anim.restart()
+            applyFrame(0)
+        }
+        function cancel() { anim.stop() }
+    }
+    NumberAnimation {
+        id: anim
+        target: resizeAnim
+        property: "progress"
+        from: 0
+        to: 1
+        duration: Metrics.windowResizeMs
+        easing.type: Easing.OutCubic
+    }
+
+    property bool smokeTest: typeof SmokeTest !== "undefined" && SmokeTest
+
     function toggleFullscreen() {
         if (pipMode) togglePip()
         if (fullscreen) showNormal()
@@ -73,8 +234,11 @@ ApplicationWindow {
             if (fullscreen) showNormal()
             savedGeometry = Qt.rect(x, y, width, height)
             pipMode = true
-            width = 360
-            height = 203
+            const area = screenWorkArea()
+            const pip = ScreenHints.pipSize(Player.videoWidth, Player.videoHeight,
+                                            area.width, area.height)
+            width = pip.width
+            height = pip.height
         } else {
             pipMode = false
             width = savedGeometry.width
@@ -83,6 +247,7 @@ ApplicationWindow {
             y = savedGeometry.y
         }
         Chrome.setAlwaysOnTop(pipMode || stayOnTop)
+        syncAspectLock()
         revealControls()
     }
     function showRightPanel(index) {
@@ -97,10 +262,13 @@ ApplicationWindow {
     function openMedia(urls) {
         if (urls.length && !/\.(srt|ass|ssa|vtt|sub)$/i.test(urls[0].toString()))
             window.lastPath = urls[0].toString()
-        if (urls.length === 1 && /\.(srt|ass|ssa|vtt|sub)$/i.test(urls[0].toString()) && Player.hasMedia)
+        if (urls.length === 1 && /\.(srt|ass|ssa|vtt|sub)$/i.test(urls[0].toString()) && Player.hasMedia) {
             Player.addSubtitle(urls[0].toString())
-        else
+        } else {
+            if (!Player.hasMedia)
+                window.pendingFit = true
             Player.openFiles(urls.map(function(url) { return url.toString() }))
+        }
         revealControls()
     }
     onStayOnTopChanged: Chrome.setAlwaysOnTop(pipMode || stayOnTop)
@@ -117,15 +285,14 @@ ApplicationWindow {
             toastTimer.restart()
             osdTimer.restart()
         }
-        function onHasMediaChanged() { if (Player.hasMedia) window.controlsAwake = false }
     }
 
     VideoSurface {
         id: video
         x: 0
-        y: window.fullscreen || window.pipMode || window.dockTitleBar ? 0 : Metrics.titleBarHeight
+        y: window.chromeHeight
         width: parent.width
-        height: parent.height - y
+        height: Math.max(1, parent.height - y)
     }
     MouseArea {
         anchors.fill: video
@@ -220,7 +387,7 @@ ApplicationWindow {
 
     Rectangle {
         id: titleBar
-        objectName: "titleBar"
+        y: 0
         width: parent.width
         height: Metrics.titleBarHeight
         color: Theme.titleBarBg
@@ -415,6 +582,22 @@ ApplicationWindow {
         MenuItem { text: qsTr("Always on top"); checkable: true; checked: window.stayOnTop; onTriggered: window.stayOnTop = !window.stayOnTop }
         MenuItem { text: qsTr("Keep controls visible"); checkable: true; checked: window.keepControls; onTriggered: window.keepControls = !window.keepControls }
         MenuItem { text: qsTr("Blur background"); checkable: true; checked: window.blurEnabled; onTriggered: window.blurEnabled = !window.blurEnabled }
+        MenuItem {
+            text: qsTr("Lock aspect ratio")
+            checkable: true
+            checked: window.lockAspect
+            onTriggered: window.lockAspect = !window.lockAspect
+        }
+        DarkMenu {
+            title: qsTr("Window Size")
+            MenuItem { text: qsTr("50%"); onTriggered: window.applySizePreset(0.5) }
+            MenuItem { text: qsTr("100%"); onTriggered: window.applySizePreset(1) }
+            MenuItem { text: qsTr("150%"); onTriggered: window.applySizePreset(1.5) }
+            MenuItem { text: qsTr("200%"); onTriggered: window.applySizePreset(2) }
+            MenuSeparator {}
+            MenuItem { text: qsTr("Fit screen"); onTriggered: window.applySizePreset(0) }
+            MenuItem { text: qsTr("Fit video"); onTriggered: window.fitWindowToVideo() }
+        }
         MenuSeparator {}
         MenuItem { text: qsTr("Picture in picture"); onTriggered: window.togglePip() }
         MenuItem { text: qsTr("Fullscreen"); onTriggered: window.toggleFullscreen() }

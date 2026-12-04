@@ -1,5 +1,7 @@
 #include "core/MpvRenderItem.h"
 #include "core/PlayerState.h"
+#include "AppInfo.h"
+#include "FileAssociations.h"
 #include "WindowChrome.h"
 
 #include <QCommandLineParser>
@@ -27,6 +29,7 @@ int main(int argc, char **argv)
     QCommandLineParser parser;
     parser.addHelpOption();
     parser.addOption({"size", "Window size in WxH.", "WxH", "1280x720"});
+    parser.addOption({"video", "Preview video display size in WxH (aspect lock, fit).", "WxH", "1280x720"});
     parser.addOption({"screenshot", "Save the rendered surface and exit.", "path"});
     parser.addPositionalArgument("qml", "Preview QML file.", "[qml]");
     parser.process(app);
@@ -46,6 +49,11 @@ int main(int argc, char **argv)
     player.setPreviewPaused(true);
     player.setPreviewVolume(64);
     player.setPreviewSpeed(1);
+    // 16:9 preview; pass --video WxH to preview a portrait or scope video.
+    const auto videoText = parser.value("video").split('x');
+    const int videoW = videoText.size() == 2 ? videoText.at(0).toInt() : 1280;
+    const int videoH = videoText.size() == 2 ? videoText.at(1).toInt() : 720;
+    player.setPreviewVideoSize(videoW, videoH);
 
     QVariantList playlist;
     playlist.append(QVariantMap{{"title", "globe.mp4"}, {"label", "globe.mp4"},
@@ -68,10 +76,14 @@ int main(int argc, char **argv)
     player.setPreviewTracks(tracks);
 
     WindowChrome chrome;
+    AppInfo appInfo;
+    FileAssociations fileTypes;
     QQmlApplicationEngine engine;
     qmlRegisterType<MpvRenderItem>("Lumina", 1, 0, "MpvRenderItem");
     engine.rootContext()->setContextProperty("Player", &player);
     engine.rootContext()->setContextProperty("Chrome", &chrome);
+    engine.rootContext()->setContextProperty("AppInfo", &appInfo);
+    engine.rootContext()->setContextProperty("FileTypes", &fileTypes);
     engine.rootContext()->setContextProperty("SmokeTest", false);
     engine.rootContext()->setContextProperty("PreviewMode", true);
     QQmlComponent component(&engine, QUrl(qmlFile));

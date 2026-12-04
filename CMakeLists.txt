@@ -25,8 +25,13 @@ target_link_libraries(lumina_spike_core PUBLIC Qt6::Core mpv)
 
 qt_add_executable(lumina-spike
     src/app/main.cpp
+    src/app/AppInfo.cpp src/app/AppInfo.h
+    src/app/Associations.cpp src/app/Associations.h
+    src/app/FileAssociations.cpp src/app/FileAssociations.h
     src/app/WindowChrome.cpp src/app/WindowChrome.h
+    src/app/ResizeGeometry.h
     src/core/MpvRenderItem.cpp src/core/MpvRenderItem.h
+    src/resources/lumina.rc
     src/resources/qml.qrc)
 target_link_libraries(lumina-spike PRIVATE lumina_spike_core
     Qt6::Gui Qt6::OpenGL Qt6::Quick Qt6::QuickControls2)
@@ -37,6 +42,8 @@ endif()
 
 qt_add_executable(lumina-preview
     src/app/preview.cpp
+    src/app/AppInfo.cpp src/app/AppInfo.h
+    src/app/FileAssociations.cpp src/app/FileAssociations.h
     src/app/WindowChrome.cpp src/app/WindowChrome.h
     src/core/MpvRenderItem.cpp src/core/MpvRenderItem.h
     src/resources/qml.qrc)
@@ -56,7 +63,14 @@ add_test(NAME mpv-controller COMMAND tst_mpvcontroller
     -o "${CMAKE_CURRENT_BINARY_DIR}/controller-results.xml,junitxml" -o -,txt)
 set_tests_properties(mpv-controller PROPERTIES TIMEOUT 45)
 
-foreach(target lumina_spike_core lumina-spike lumina-preview tst_mpvcontroller)
+qt_add_executable(tst_resizegeometry tests/tst_resizegeometry.cpp)
+set_target_properties(tst_resizegeometry PROPERTIES WIN32_EXECUTABLE FALSE)
+target_include_directories(tst_resizegeometry PRIVATE src)
+target_link_libraries(tst_resizegeometry PRIVATE Qt6::Test)
+add_test(NAME resize-geometry COMMAND tst_resizegeometry -o -,txt)
+set_tests_properties(resize-geometry PROPERTIES TIMEOUT 20)
+
+foreach(target lumina_spike_core lumina-spike lumina-preview tst_mpvcontroller tst_resizegeometry)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
     endif()

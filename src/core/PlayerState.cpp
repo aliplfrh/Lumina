@@ -69,6 +69,23 @@ PlayerState::PlayerState(MpvController &controller, QObject *parent)
                     entry = item;
                 }
                 emit tracksChanged();
+            } else if (name == "video-out-params") {
+                const auto params = value.toMap();
+                const int width = params.value("dw").toInt();
+                const int height = params.value("dh").toInt();
+                if (width > 0 && height > 0 && (width != m_videoWidth || height != m_videoHeight)) {
+                    m_videoWidth = width;
+                    m_videoHeight = height;
+                    emit videoSizeChanged();
+                }
+            } else if (name == "dwidth" || name == "dheight") {
+                const int width = name == "dwidth" ? value.toInt() : m_videoWidth;
+                const int height = name == "dheight" ? value.toInt() : m_videoHeight;
+                if (width > 0 && height > 0 && (width != m_videoWidth || height != m_videoHeight)) {
+                    m_videoWidth = width;
+                    m_videoHeight = height;
+                    emit videoSizeChanged();
+                }
             }
         });
     connect(&controller, &MpvController::errorOccurred, this, [this](const QString &message) {
@@ -154,6 +171,22 @@ void PlayerState::setPreviewTracks(const QVariantList &value)
 {
     m_tracks = value;
     emit tracksChanged();
+}
+
+void PlayerState::setPreviewVideoSize(int width, int height)
+{
+    if (width <= 0 || height <= 0 || (width == m_videoWidth && height == m_videoHeight))
+        return;
+    m_videoWidth = width;
+    m_videoHeight = height;
+    emit videoSizeChanged();
+}
+
+double PlayerState::videoAspect() const
+{
+    if (m_videoWidth <= 0 || m_videoHeight <= 0)
+        return 16.0 / 9.0;
+    return static_cast<double>(m_videoWidth) / static_cast<double>(m_videoHeight);
 }
 
 void PlayerState::togglePause()

@@ -12,7 +12,7 @@ outside budget, `UNVERIFIED` = no reference capture, `STUB` = placeholder only.
 
 | # | Surface | Milestone | Status | Notes |
 | --- | --- | --- | --- | --- |
-| S1 | Main player window | U1 | UNVERIFIED | Built; needs reference and resize/aspect QA. |
+| S1 | Main player window | U1 | UNVERIFIED | Built; opens at the video aspect, 80% budget, centred (tests/geometry.ps1). Needs reference. |
 | S2 | OSC variants | U1 | UNVERIFIED | Floating bottom and top built; docked bar pending. |
 | S3 | Welcome window | U3 | UNVERIFIED | Built and previewed. |
 | S4a | Playlist / Chapters sidebar | U2 | UNVERIFIED | Built; keyboard and resize QA pending. |
@@ -21,7 +21,7 @@ outside budget, `UNVERIFIED` = no reference capture, `STUB` = placeholder only.
 | S4d | Plugins pane | U2 | STUB | P2 placeholder. |
 | S5 | Music Mode / mini player | U5 | UNVERIFIED | Music-mode window built; auto-switch and mini player pending. |
 | S6 | Picture-in-Picture | U5 | UNVERIFIED | Pending. |
-| S7 | Settings window | U4 | UNVERIFIED | Built; General/Interface/Playback/Subtitles tabs live, others pending. |
+| S7 | Settings window | U4 | UNVERIFIED | Built; General/Interface/Playback/Subtitles/Default apps tabs live, others pending. |
 | S8 | Playback History | U6 | UNVERIFIED | Built and previewed. |
 | S9 | Inspector | U6 | UNVERIFIED | Built and previewed. |
 | S10 | Log viewer | U6 | STUB | P2 placeholder. |
@@ -33,6 +33,11 @@ outside budget, `UNVERIFIED` = no reference capture, `STUB` = placeholder only.
 
 U0-U6 previews are built. `docs/shots/` contains the generated evidence;
 no reference captures exist yet, so no pixel-diff numbers are reported.
+
+Fixed while validating the Default apps surface: `FormRow` collapsed to zero
+height for bare controls, and `SidebarList` reported `implicitWidth == 0`, which
+squeezed every Settings pane off-screen. Both are corrected and visible in
+`docs/shots/Settings.png` and `docs/shots/SettingsDefaultApps.png`.
 
 Open questions from the PRD that need a product-owner decision:
 

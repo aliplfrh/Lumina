@@ -21,6 +21,9 @@ class PlayerState : public QObject
     Q_PROPERTY(bool buffering READ buffering NOTIFY bufferingChanged)
     Q_PROPERTY(QVariantList playlist READ playlist NOTIFY playlistChanged)
     Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged)
+    Q_PROPERTY(int videoWidth READ videoWidth NOTIFY videoSizeChanged)
+    Q_PROPERTY(int videoHeight READ videoHeight NOTIFY videoSizeChanged)
+    Q_PROPERTY(double videoAspect READ videoAspect NOTIFY videoSizeChanged)
 public:
     explicit PlayerState(MpvController &controller, QObject *parent = nullptr);
     // Preview-only state: no mpv core, values supplied by the harness.
@@ -36,6 +39,7 @@ public:
     void setPreviewBuffering(bool value);
     void setPreviewPlaylist(const QVariantList &value);
     void setPreviewTracks(const QVariantList &value);
+    void setPreviewVideoSize(int width, int height);
     bool paused() const { return m_paused; }
     double position() const { return m_position; }
     double duration() const { return m_duration; }
@@ -48,6 +52,9 @@ public:
     bool buffering() const { return m_buffering; }
     QVariantList playlist() const { return m_playlist; }
     QVariantList tracks() const { return m_tracks; }
+    int videoWidth() const { return m_videoWidth; }
+    int videoHeight() const { return m_videoHeight; }
+    double videoAspect() const;
     Q_INVOKABLE void togglePause();
     Q_INVOKABLE void openFile(const QString &path);
     Q_INVOKABLE void openFiles(const QStringList &paths);
@@ -77,6 +84,7 @@ signals:
     void bufferingChanged();
     void playlistChanged();
     void tracksChanged();
+    void videoSizeChanged();
     void toastRequested(const QString &text);
 
 private:
@@ -93,4 +101,6 @@ private:
     bool m_buffering = false;
     QVariantList m_playlist;
     QVariantList m_tracks;
+    int m_videoWidth = 0;
+    int m_videoHeight = 0;
 };

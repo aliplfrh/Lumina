@@ -17,6 +17,8 @@ $lines = @('<RCC>', '  <qresource prefix="/qml">')
 $lines += @(
     '    <file alias="Theme.qml">../ui/qml/Theme.qml</file>',
     '    <file alias="Metrics.qml">../ui/qml/Metrics.qml</file>',
+    '    <file alias="UiSettings.qml">../ui/qml/UiSettings.qml</file>',
+    '    <file alias="ScreenHints.qml">../ui/qml/ScreenHints.qml</file>',
     '    <file alias="qmldir">../ui/qml/qmldir</file>',
     '    <file alias="Main.qml">../ui/qml/Main.qml</file>',
     '    <file alias="VideoSurface.qml">../ui/qml/VideoSurface.qml</file>',
@@ -46,6 +48,17 @@ $lines += '  </qresource>'
 
 $lines += '  <qresource prefix="/icons">'
 $lines += Lines (Get-ChildItem 'src\resources\icons' -File -Filter *.svg | Sort-Object Name)
+$lines += '  </qresource>'
+
+# The app mark is referenced by the "about" surfaces; the executable icon is
+# compiled in from src/resources/lumina.rc.
+$lines += '  <qresource prefix="/branding">'
+$lines += '    <file alias="lumina.png">icons/lumina.png</file>'
+$lines += '  </qresource>'
+
+# One association list for the app, the installer and register-defaults.ps1.
+$lines += '  <qresource prefix="/associations">'
+$lines += '    <file alias="file-associations.txt">file-associations.txt</file>'
 $lines += '  </qresource>'
 
 $lines += '  <qresource prefix="/icons/doc">'

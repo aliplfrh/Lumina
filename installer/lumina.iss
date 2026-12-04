@@ -1,109 +1,136 @@
-; Inno Setup script for Lumina (per-user install, no admin required).
-; Build with: iscc installer\lumina.iss (from repo root or pass /DMySourceDir=...)
+; Inno Setup 6 script for Lumina.
+;
+; Per-user install (no admin prompt): the app, its Qt/mpv runtime and the icon
+; land in %LOCALAPPDATA%\Programs\Lumina, so anything the user can run can also
+; update it. File associations are registered by the executable itself
+; (Lumina.exe --register-defaults) so the installer, the app and
+; scripts/register-defaults.ps1 can never disagree about the extension list.
+;
+; Build: powershell -File scripts\build-installer.ps1
+; Manual: iscc installer\lumina.iss /DSourceDir=<repo>
+
+#ifndef SourceDir
+  #define SourceDir ".."
+#endif
+#ifndef MyAppVersion
+  #define MyAppVersion "0.1.0"
+#endif
 
 #define MyAppName "Lumina"
-#define MyAppVersion "0.1.0"
 #define MyAppPublisher "Lumina"
 #define MyAppExeName "Lumina.exe"
+#define MyAppId "Lumina.Media"
 
 [Setup]
-AppId={{8C1F4B21-4B9A-4D6E-9B7B-LUMINA0001}
+AppId={{7E4B1E7C-3C11-4D6E-9C1A-6C0F0C5E9A21}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
+VersionInfoVersion={#MyAppVersion}
+VersionInfoProductName={#MyAppName}
+VersionInfoDescription=Lumina media player installer
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
-OutputBaseFilename=Lumina-Setup
-Compression=lzma2
+PrivilegesRequiredOverridesAllowed=commandline
+OutputDir={#SourceDir}\dist
+OutputBaseFilename=Lumina-{#MyAppVersion}-Setup
+Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0.17763
+SetupIconFile={#SourceDir}\src\resources\icons\lumina.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName}
+ShowLanguageDialog=no
+CloseApplications=yes
+RestartApplications=no
 ChangesAssociations=yes
+AllowNoIcons=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "indonesian"; MessagesFile: "compiler:Languages\Indonesian.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
-Name: "associations"; Description: "Register {#MyAppName} as a media player (user confirms defaults in Windows)"; GroupDescription: "{cm:FileTypeSection}"
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "associations"; Description: "Open media files with Lumina (you confirm defaults in Windows)"; GroupDescription: "File types"
+Name: "registerstartup"; Description: "Add Lumina to the Start menu"; GroupDescription: "Shortcuts"
 
 [Files]
-Source: "{#SourceDir}\build\Lumina.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\build\*.dll"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#SourceDir}\build\qml\*"; DestDir: "{app}\qml"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Executable and its runtime. The build directory is the output of
+; windeployqt, so every Qt plugin and DLL the app needs is already there.
+Source: "{#SourceDir}\build\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\build\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\build\platforms\*"; DestDir: "{app}\platforms"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceDir}\build\imageformats\*"; DestDir: "{app}\imageformats"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceDir}\build\iconengines\*"; DestDir: "{app}\iconengines"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceDir}\build\networkinformation\*"; DestDir: "{app}\networkinformation"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceDir}\build\tls\*"; DestDir: "{app}\tls"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceDir}\build\generic\*"; DestDir: "{app}\generic"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\build\qml\*"; DestDir: "{app}\qml"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LICENSES\*"; DestDir: "{app}\LICENSES"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#SourceDir}\installer\file-associations.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\docs\default-app.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: registerstartup
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
-[Registry]
-Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}"; ValueType: string; ValueName: ""; ValueData: "{#MyAppName}"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "{#MyAppName}"; ValueData: "Software\{#MyAppName}\Capabilities"; Flags: uninsdeletevalue
+[Run]
+; Registration is done by the app so the extension list cannot drift from the
+; one compiled into the binary.
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--register-defaults"; \
+  StatusMsg: "Registering media file types..."; Flags: runhidden waituntilterminated; \
+  Tasks: associations
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; \
+  Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--unregister-defaults"; \
+  Flags: runhidden waituntilterminated; RunOnceId: "LuminaUnregister"
 
 [Code]
 var
-  AssocPage: TInputOptionWizardPage;
+  AssocPage: TOutputMsgWizardPage;
 
-procedure RegisterAssociations();
-var
-  Lines: TArrayOfString;
-  I, J: Integer;
-  Ext: String;
-  Parts: TArrayOfString;
+function InitializeSetup(): Boolean;
 begin
-  if not LoadStringsFromFile(ExpandConstant('{app}\file-associations.txt'), Lines) then
-    Exit;
-  RegWriteString(HKCU, 'Software\Classes\Lumina.Media', '', 'Lumina media file');
-  RegWriteString(HKCU, 'Software\Classes\Lumina.Media\DefaultIcon', '', ExpandConstant('{app}\{#MyAppExeName},0'));
-  RegWriteString(HKCU, 'Software\Classes\Lumina.Media\shell\open\command', '',
-    ExpandConstant('"{app}\{#MyAppExeName}" "%1"'));
-  for I := 0 to GetArrayLength(Lines) - 1 do
-  begin
-    Ext := Trim(Lines[I]);
-    if (Ext <> '') and (Ext[1] <> ';') and (Ext[1] <> '#') then
-    begin
-      if not RegKeyExists(HKCU, 'Software\Classes\' + Ext + '\OpenWithProgids') then
-        RegCreateKey(HKCU, 'Software\Classes\' + Ext + '\OpenWithProgids');
-      RegWriteString(HKCU, 'Software\Classes\' + Ext + '\OpenWithProgids', 'Lumina.Media', '');
-      RegWriteString(HKCU, 'Software\Classes\' + Ext, '', 'Lumina.Media');
-      RegWriteString(HKCU, 'Software\Lumina\Capabilities\FileAssociations', Ext, 'Lumina.Media');
-    end;
-  end;
+  Result := True;
 end;
 
 procedure InitializeWizard();
 begin
-  AssocPage := CreateInputOptionPage(wpSelectTasks, 'Media associations', 'Default player',
-    'Register Lumina for video, audio and playlist files', True, False);
-  AssocPage.Add('Register media file associations');
-  AssocPage.Values[0] := True;
+  AssocPage := CreateOutputMsgPage(wpSelectTasks,
+    'Default media player',
+    'Lumina registers the formats it can play',
+    'Setup registers Lumina for 61 video, audio and playlist formats.' + #13#10#13#10 +
+    'Windows protects a file type you have already opened with another app. ' +
+    'For those, Setup opens Settings > Apps > Default apps after installing so ' +
+    'you can choose Lumina once with "Set defaults".' + #13#10#13#10 +
+    'No administrator rights are needed: everything is stored for your user only.');
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
-    if AssocPage.Values[0] then
-      RegisterAssociations();
+  begin
+    { Registration runs through [Run] so a failure surfaces in the log. }
+  end;
 end;
 
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  Result := '';
+  if CurUninstallStep = usPostUninstall then
+  begin
+    { The uninstaller's [UninstallRun] already removed the per-user keys. }
+  end;
 end;

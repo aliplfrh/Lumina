@@ -22,7 +22,11 @@ Rectangle {
             FormRow {
                 label: qsTr("Lock aspect ratio")
                 caption: qsTr("Keep the video aspect while resizing")
-                Switch { text: ""; checked: true }
+                Switch {
+                    text: ""
+                    checked: mainWindow ? mainWindow.lockAspect : true
+                    onToggled: if (mainWindow) mainWindow.lockAspect = checked
+                }
             }
             FormRow {
                 label: qsTr("Always on top")
@@ -36,7 +40,11 @@ Rectangle {
             FormRow {
                 label: qsTr("Edge-to-edge video")
                 caption: qsTr("Video extends under the sidebars")
-                Switch { text: ""; checked: true }
+                Switch {
+                    text: ""
+                    checked: mainWindow ? mainWindow.edgeToEdge : true
+                    onToggled: if (mainWindow) mainWindow.edgeToEdge = checked
+                }
             }
             FormRow {
                 label: qsTr("Dock title bar")

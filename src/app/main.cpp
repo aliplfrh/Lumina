@@ -1,12 +1,16 @@
 #include "core/MpvController.h"
 #include "core/MpvRenderItem.h"
 #include "core/PlayerState.h"
+#include "AppInfo.h"
+#include "Associations.h"
+#include "FileAssociations.h"
 #include "WindowChrome.h"
 
 #include <QCommandLineParser>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -18,6 +22,7 @@
 #include <QSaveFile>
 #include <QScreen>
 #include <QSurfaceFormat>
+#include <QTextStream>
 #include <QThread>
 #include <QTimer>
 #include <algorithm>
@@ -35,7 +40,9 @@ int main(int argc, char **argv)
     QQuickStyle::setStyle("Basic");
     QGuiApplication app(argc, argv);
     QCoreApplication::setApplicationName("Lumina");
-    QCoreApplication::setApplicationVersion("0.1.0-ui-preview");
+    QCoreApplication::setApplicationVersion("0.1.0");
+    QGuiApplication::setApplicationDisplayName(AppInfo::displayName());
+    QGuiApplication::setWindowIcon(QIcon(":/branding/lumina.png"));
     QCommandLineParser parser;
     parser.setApplicationDescription("Lumina — a minimal desktop media player");
     parser.addHelpOption();
@@ -43,9 +50,46 @@ int main(int argc, char **argv)
     parser.addOption({"smoke-test", "Run the 10-second visible M0 acceptance probe."});
     parser.addOption({"report", "Write probe results as JSON.", "path", "m0-report.json"});
     parser.addOption({"screenshot", "Save the composited QML/video frame.", "path", "m0-blur.png"});
+    parser.addOption({"geometry-report",
+        "Open the file, size the window to it, write the geometry as JSON and quit.",
+        "path"});
+    parser.addOption({"register-defaults",
+        "Register Lumina as a media player for this user and exit."});
+    parser.addOption({"unregister-defaults",
+        "Remove Lumina's per-user registration and exit."});
+    parser.addOption({"set-defaults",
+        "Register Lumina, then open the Windows page that confirms defaults."});
+    parser.addOption({"list-types",
+        "Print the file types Lumina registers, one per line, and exit."});
     parser.addPositionalArgument("file", "Local video to play.", "[file]");
     parser.process(app);
     const bool smoke = parser.isSet("smoke-test");
+    const bool geometryReport = parser.isSet("geometry-report");
+
+    // Registration is a maintenance action: it must not need a window, a
+    // renderer or mpv, so it runs before any of those are created.
+    if (parser.isSet("list-types")) {
+        const auto types = FileAssociations::extensions();
+        for (const auto &ext : types)
+            std::printf("%s\n", qUtf8Printable(ext));
+        return types.isEmpty() ? 2 : 0;
+    }
+    if (parser.isSet("register-defaults") || parser.isSet("unregister-defaults")
+        || parser.isSet("set-defaults")) {
+        QTextStream out(stdout);
+        QTextStream err(stderr);
+        bool ok = true;
+        if (parser.isSet("unregister-defaults")) {
+            ok = Associations::unregisterForCurrentUser(out);
+        } else {
+            ok = Associations::registerForCurrentUser(out, err);
+            if (ok && parser.isSet("set-defaults"))
+                FileAssociations::openDefaultAppsSettings();
+        }
+        out.flush();
+        err.flush();
+        return ok ? 0 : 1;
+    }
     if (smoke && parser.positionalArguments().isEmpty()) {
         std::fprintf(stderr, "--smoke-test requires a generated 60 fps file.\n");
         return 2;
@@ -56,10 +100,14 @@ int main(int argc, char **argv)
         MpvController controller;
         PlayerState state(controller);
         WindowChrome chrome;
+        AppInfo appInfo;
+        FileAssociations fileTypes;
         QQmlApplicationEngine engine;
         qmlRegisterType<MpvRenderItem>("Lumina", 1, 0, "MpvRenderItem");
         engine.rootContext()->setContextProperty("Player", &state);
         engine.rootContext()->setContextProperty("Chrome", &chrome);
+        engine.rootContext()->setContextProperty("AppInfo", &appInfo);
+        engine.rootContext()->setContextProperty("FileTypes", &fileTypes);
         engine.rootContext()->setContextProperty("SmokeTest", smoke);
         engine.load(QUrl("qrc:/qml/Main.qml"));
         if (engine.rootObjects().isEmpty())
@@ -68,6 +116,7 @@ int main(int argc, char **argv)
         if (!window)
             return 2;
         chrome.attach(window);
+        AppInfo::setWindowAppId(static_cast<quintptr>(window->winId()));
         if (smoke) {
             window->setWidth(1280);
             window->setHeight(720);
@@ -94,8 +143,29 @@ int main(int argc, char **argv)
             initialMediaOpened = true;
             if (smoke)
                 controller.command({"set", "loop-file", "inf"});
-            if (!parser.positionalArguments().isEmpty())
+            if (!parser.positionalArguments().isEmpty()) {
+                // Ask the shell to size the window to this file once mpv
+                // reports its display size (UI-PRD S1 window sizing).
+                if (!smoke)
+                    window->setProperty("pendingFit", true);
                 state.openFile(parser.positionalArguments().first());
+            }
+        });
+
+        // Video geometry arrives once the decoder and VO are configured; query
+        // it directly as a fallback for the observed property.
+        QTimer videoSizePoll;
+        videoSizePoll.setInterval(100);
+        QObject::connect(&videoSizePoll, &QTimer::timeout, &app, [&] {
+            const auto params = controller.property("video-out-params").toMap();
+            if (!params.isEmpty())
+                state.setPreviewVideoSize(params.value("dw").toInt(),
+                                          params.value("dh").toInt());
+            if (state.videoWidth() > 0 && initialMediaOpened)
+                videoSizePoll.stop();
+        });
+        QObject::connect(&controller, &MpvController::fileLoaded, &app, [&] {
+            videoSizePoll.start();
         });
 
         QString hwdec;
@@ -181,6 +251,42 @@ int main(int argc, char **argv)
             });
         }
         window->show();
+        if (geometryReport) {
+            // QA hook: wait for load + the fit animation, then record what the
+            // shell decided. Used by tests/geometry.ps1.
+            QTimer::singleShot(3000, &app, [&] {
+                const auto screen = window->screen() ? window->screen()->availableGeometry()
+                                                     : QRect();
+                const QJsonObject report{
+                    {"file", parser.positionalArguments().value(0)},
+                    {"videoWidth", state.videoWidth()},
+                    {"videoHeight", state.videoHeight()},
+                    {"videoAspect", state.videoAspect()},
+                    {"duration", state.duration()},
+                    {"position", state.position()},
+                    {"hasMedia", state.hasMedia()},
+                    {"loadedFiles", loadedFiles},
+                    {"windowX", window->x()},
+                    {"windowY", window->y()},
+                    {"windowWidth", window->width()},
+                    {"windowHeight", window->height()},
+                    {"chromeHeight", window->property("chromeHeight").toInt()},
+                    {"lockAspect", window->property("lockAspect").toBool()},
+                    {"screenWidth", screen.width()},
+                    {"screenHeight", screen.height()},
+                    {"screenX", screen.x()},
+                    {"screenY", screen.y()}
+                };
+                QSaveFile file(parser.value("geometry-report"));
+                const auto json = QJsonDocument(report).toJson(QJsonDocument::Indented);
+                const bool saved = file.open(QIODevice::WriteOnly)
+                    && file.write(json) == json.size() && file.commit();
+                if (parser.isSet("screenshot"))
+                    window->grabWindow().save(parser.value("screenshot"));
+                controller.command({"stop"});
+                app.exit(saved ? 0 : 3);
+            });
+        }
         const int result = app.exec();
         controller.command({"stop"});
         return result;
