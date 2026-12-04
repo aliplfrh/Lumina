@@ -7,6 +7,29 @@
 #include <vector>
 
 namespace {
+QVariant nodeValue(const mpv_node &node)
+{
+    switch (node.format) {
+    case MPV_FORMAT_STRING: return QString::fromUtf8(node.u.string);
+    case MPV_FORMAT_FLAG: return node.u.flag != 0;
+    case MPV_FORMAT_DOUBLE: return node.u.double_;
+    case MPV_FORMAT_INT64: return QVariant::fromValue(node.u.int64);
+    case MPV_FORMAT_NODE_ARRAY: {
+        QVariantList values;
+        for (int i = 0; node.u.list && i < node.u.list->num; ++i)
+            values.append(nodeValue(node.u.list->values[i]));
+        return values;
+    }
+    case MPV_FORMAT_NODE_MAP: {
+        QVariantMap values;
+        for (int i = 0; node.u.list && i < node.u.list->num; ++i)
+            values.insert(QString::fromUtf8(node.u.list->keys[i]), nodeValue(node.u.list->values[i]));
+        return values;
+    }
+    default: return {};
+    }
+}
+
 void check(int result, const char *operation)
 {
     if (result < 0) {
@@ -56,6 +79,12 @@ MpvController::MpvController(bool headless, QObject *parent)
     observe("mpv-version", MPV_FORMAT_STRING);
     observe("frame-drop-count", MPV_FORMAT_INT64);
     observe("idle-active", MPV_FORMAT_FLAG);
+    observe("volume", MPV_FORMAT_DOUBLE);
+    observe("mute", MPV_FORMAT_FLAG);
+    observe("speed", MPV_FORMAT_DOUBLE);
+    observe("paused-for-cache", MPV_FORMAT_FLAG);
+    observe("playlist", MPV_FORMAT_NODE);
+    observe("track-list", MPV_FORMAT_NODE);
     mpv_set_wakeup_callback(m_handle.get(), wakeup, this);
 }
 
@@ -114,14 +143,17 @@ void MpvController::drainEvents()
         switch (event->event_id) {
         case MPV_EVENT_PROPERTY_CHANGE: {
             const auto *property = static_cast<mpv_event_property *>(event->data);
-            if (!property->data)
+            if (!property->data) {
+                emit propertyChanged(QString::fromUtf8(property->name), QVariant{});
                 break;
+            }
             QVariant value;
             switch (property->format) {
             case MPV_FORMAT_FLAG: value = *static_cast<int *>(property->data) != 0; break;
             case MPV_FORMAT_DOUBLE: value = *static_cast<double *>(property->data); break;
             case MPV_FORMAT_INT64: value = QVariant::fromValue(*static_cast<int64_t *>(property->data)); break;
             case MPV_FORMAT_STRING: value = QString::fromUtf8(*static_cast<char **>(property->data)); break;
+            case MPV_FORMAT_NODE: value = nodeValue(*static_cast<mpv_node *>(property->data)); break;
             default: break;
             }
             if (value.isValid())

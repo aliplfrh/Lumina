@@ -36,7 +36,7 @@ if (!(Test-Path "$mpv\mpv.lib")) {
 if ($LASTEXITCODE) { throw 'CMake configuration failed.' }
 & $cmake --build "$root\build" --parallel
 if ($LASTEXITCODE) { throw 'Build failed.' }
-& "$QtRoot\bin\windeployqt.exe" --release --verbose 0 --no-translations --no-compiler-runtime --qmldir "$root\src\ui\qml" "$root\build\lumina-spike.exe"
+& "$QtRoot\bin\windeployqt.exe" --release --verbose 0 --no-translations --no-compiler-runtime --qmldir "$root\src\ui\qml" "$root\build\Lumina.exe"
 if ($LASTEXITCODE) { throw 'Qt deployment failed.' }
 if ($Test) {
     & "$PSScriptRoot\..\tests\generate-media.ps1"

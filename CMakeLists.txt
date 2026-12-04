@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Lumina VERSION 0.0.1 LANGUAGES CXX)
+project(Lumina VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -25,10 +25,15 @@ target_link_libraries(lumina_spike_core PUBLIC Qt6::Core mpv)
 
 qt_add_executable(lumina-spike
     src/app/main.cpp
+    src/app/WindowChrome.cpp src/app/WindowChrome.h
     src/core/MpvRenderItem.cpp src/core/MpvRenderItem.h
     src/resources/qml.qrc)
 target_link_libraries(lumina-spike PRIVATE lumina_spike_core
     Qt6::Gui Qt6::OpenGL Qt6::Quick Qt6::QuickControls2)
+set_target_properties(lumina-spike PROPERTIES OUTPUT_NAME Lumina WIN32_EXECUTABLE TRUE)
+if(WIN32)
+    target_link_libraries(lumina-spike PRIVATE dwmapi)
+endif()
 
 qt_add_executable(tst_mpvcontroller tests/tst_mpvcontroller.cpp)
 set_target_properties(tst_mpvcontroller PROPERTIES WIN32_EXECUTABLE FALSE)
@@ -46,4 +51,6 @@ foreach(target lumina_spike_core lumina-spike tst_mpvcontroller)
 endforeach()
 add_custom_command(TARGET lumina-spike POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${MPV_ROOT}/libmpv-2.dll" "$<TARGET_FILE_DIR:lumina-spike>")
+        "${MPV_ROOT}/libmpv-2.dll" "$<TARGET_FILE_DIR:lumina-spike>"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "$<TARGET_FILE:lumina-spike>" "$<TARGET_FILE_DIR:lumina-spike>/lumina-spike.exe")

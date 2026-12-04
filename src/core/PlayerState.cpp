@@ -1,6 +1,19 @@
 #include "PlayerState.h"
 #include "MpvController.h"
 
+#include <QFileInfo>
+#include <QUrl>
+#include <algorithm>
+#include <cmath>
+
+namespace {
+QString mediaPath(const QString &path)
+{
+    const QUrl url(path);
+    return url.isLocalFile() ? url.toLocalFile() : path;
+}
+}
+
 PlayerState::PlayerState(MpvController &controller, QObject *parent)
     : QObject(parent), m_controller(controller)
 {
@@ -18,6 +31,44 @@ PlayerState::PlayerState(MpvController &controller, QObject *parent)
             } else if (name == "media-title" && m_title != value.toString()) {
                 m_title = value.toString();
                 emit titleChanged();
+            } else if (name == "volume" && value.isValid() && m_volume != value.toDouble()) {
+                m_volume = value.toDouble();
+                emit volumeChanged();
+            } else if (name == "mute" && m_muted != value.toBool()) {
+                m_muted = value.toBool();
+                emit mutedChanged();
+            } else if (name == "speed" && value.isValid() && m_speed != value.toDouble()) {
+                m_speed = value.toDouble();
+                emit speedChanged();
+            } else if (name == "idle-active" && m_hasMedia == value.toBool()) {
+                m_hasMedia = !value.toBool();
+                emit hasMediaChanged();
+            } else if (name == "paused-for-cache" && m_buffering != value.toBool()) {
+                m_buffering = value.toBool();
+                emit bufferingChanged();
+            } else if (name == "playlist") {
+                m_playlist = value.toList();
+                for (auto &entry : m_playlist) {
+                    auto item = entry.toMap();
+                    const QString title = item.value("title").toString();
+                    item["label"] = title.isEmpty() ? QFileInfo(mediaPath(item.value("filename").toString())).fileName() : title;
+                    entry = item;
+                }
+                emit playlistChanged();
+            } else if (name == "track-list") {
+                m_tracks = value.toList();
+                for (auto &entry : m_tracks) {
+                    auto item = entry.toMap();
+                    QString label = item.value("title").toString();
+                    if (label.isEmpty())
+                        label = tr("Track %1").arg(item.value("id").toInt());
+                    const QString language = item.value("lang").toString();
+                    if (!language.isEmpty())
+                        label += " · " + language;
+                    item["label"] = label;
+                    entry = item;
+                }
+                emit tracksChanged();
             }
         });
     connect(&controller, &MpvController::errorOccurred, this, [this](const QString &message) {
@@ -36,4 +87,103 @@ void PlayerState::openFile(const QString &path)
     m_error.clear();
     emit errorChanged();
     m_controller.openFile(path);
+}
+
+void PlayerState::openFiles(const QStringList &paths)
+{
+    if (paths.isEmpty())
+        return;
+    openFile(paths.first());
+    for (qsizetype i = 1; i < paths.size(); ++i)
+        m_controller.command({"loadfile", mediaPath(paths[i]), "append"});
+}
+
+void PlayerState::seek(double seconds, bool exact)
+{
+    if (!std::isfinite(seconds) || m_duration <= 0)
+        return;
+    const double position = std::clamp(seconds, 0.0, m_duration);
+    m_controller.command({"seek", QString::number(position, 'f', 3),
+                          exact ? "absolute+exact" : "absolute+keyframes"});
+}
+
+void PlayerState::seekRelative(double seconds)
+{
+    if (std::isfinite(seconds) && m_hasMedia) {
+        m_controller.command({"seek", QString::number(seconds), "relative+exact"});
+        emit toastRequested(formatTime(std::clamp(m_position + seconds, 0.0, m_duration)));
+    }
+}
+
+void PlayerState::setVolume(double volume)
+{
+    if (!std::isfinite(volume))
+        return;
+    const auto bounded = std::clamp(volume, 0.0, 100.0);
+    m_controller.command({"set", "volume", QString::number(bounded)});
+    emit toastRequested(tr("Volume %1%").arg(qRound(bounded)));
+}
+
+void PlayerState::toggleMute()
+{
+    m_controller.command({"cycle", "mute"});
+    emit toastRequested(m_muted ? tr("Sound on") : tr("Muted"));
+}
+
+void PlayerState::setSpeed(double speed)
+{
+    if (!std::isfinite(speed))
+        return;
+    const auto bounded = std::clamp(speed, 0.25, 4.0);
+    m_controller.command({"set", "speed", QString::number(bounded)});
+    emit toastRequested(tr("Speed %1×").arg(bounded));
+}
+
+void PlayerState::playIndex(int index)
+{
+    if (index >= 0 && index < m_playlist.size())
+        m_controller.command({"set", "playlist-pos", QString::number(index)});
+}
+
+void PlayerState::removeIndex(int index)
+{
+    if (index >= 0 && index < m_playlist.size())
+        m_controller.command({"playlist-remove", QString::number(index)});
+}
+
+void PlayerState::nextFile(bool previous)
+{
+    if (m_playlist.size() > 1)
+        m_controller.command({previous ? "playlist-prev" : "playlist-next", "weak"});
+}
+
+void PlayerState::selectTrack(const QString &type, int id)
+{
+    if (type != "audio" && type != "sub")
+        return;
+    m_controller.command({"set", type == "audio" ? "aid" : "sid", id < 0 ? "no" : QString::number(id)});
+    emit toastRequested(type == "audio" ? tr("Audio track changed") : tr("Subtitle track changed"));
+}
+
+void PlayerState::addSubtitle(const QString &path)
+{
+    if (m_hasMedia)
+        m_controller.command({"sub-add", mediaPath(path), "select"});
+}
+
+void PlayerState::frameStep(bool backwards)
+{
+    if (m_hasMedia)
+        m_controller.command({backwards ? "frame-back-step" : "frame-step"});
+}
+
+QString PlayerState::formatTime(double seconds)
+{
+    if (!std::isfinite(seconds) || seconds < 0)
+        seconds = 0;
+    const auto total = static_cast<qint64>(std::min(seconds, 359999999.0));
+    const auto minutes = (total / 60) % 60;
+    const auto remainder = total % 60;
+    const auto tail = QString("%1:%2").arg(minutes, 2, 10, QChar('0')).arg(remainder, 2, 10, QChar('0'));
+    return total >= 3600 ? QString::number(total / 3600) + ":" + tail : tail;
 }

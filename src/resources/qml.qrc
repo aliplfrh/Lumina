@@ -3,5 +3,28 @@
     <file alias="Main.qml">../ui/qml/Main.qml</file>
     <file alias="Theme.qml">../ui/qml/Theme.qml</file>
     <file alias="qmldir">../ui/qml/qmldir</file>
+    <file alias="DarkMenu.qml">../ui/qml/DarkMenu.qml</file>
+    <file alias="osc/IconButton.qml">../ui/qml/osc/IconButton.qml</file>
+    <file alias="osc/VolumeSlider.qml">../ui/qml/osc/VolumeSlider.qml</file>
+    <file alias="osc/SeekBar.qml">../ui/qml/osc/SeekBar.qml</file>
+    <file alias="osc/FloatingOSC.qml">../ui/qml/osc/FloatingOSC.qml</file>
+  </qresource>
+  <qresource prefix="/icons">
+    <file alias="play.svg">icons/play.svg</file>
+    <file alias="pause.svg">icons/pause.svg</file>
+    <file alias="rewind.svg">icons/rewind.svg</file>
+    <file alias="forward.svg">icons/forward.svg</file>
+    <file alias="volume.svg">icons/volume.svg</file>
+    <file alias="muted.svg">icons/muted.svg</file>
+    <file alias="fullscreen.svg">icons/fullscreen.svg</file>
+    <file alias="restore.svg">icons/restore.svg</file>
+    <file alias="pip.svg">icons/pip.svg</file>
+    <file alias="tracks.svg">icons/tracks.svg</file>
+    <file alias="playlist.svg">icons/playlist.svg</file>
+    <file alias="settings.svg">icons/settings.svg</file>
+    <file alias="close.svg">icons/close.svg</file>
+    <file alias="minus.svg">icons/minus.svg</file>
+    <file alias="maximize.svg">icons/maximize.svg</file>
+    <file alias="file.svg">icons/file.svg</file>
   </qresource>
 </RCC>

@@ -7,7 +7,7 @@ if (!(Test-Path $clip)) { throw 'Generate test media first.' }
 if (Test-Path $report) { Remove-Item $report }
 $arguments = @('--smoke-test', '--report', "`"$report`"", '--screenshot', "`"$image`"", "`"$clip`"")
 $startInfo = New-Object System.Diagnostics.ProcessStartInfo
-$startInfo.FileName = "$BuildDir\lumina-spike.exe"
+$startInfo.FileName = "$BuildDir\Lumina.exe"
 $startInfo.Arguments = $arguments -join ' '
 $startInfo.UseShellExecute = $false
 $startInfo.RedirectStandardOutput = $true

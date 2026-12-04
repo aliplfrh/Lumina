@@ -1,6 +1,7 @@
 #include "core/MpvController.h"
 #include "core/MpvRenderItem.h"
 #include "core/PlayerState.h"
+#include "WindowChrome.h"
 
 #include <QCommandLineParser>
 #include <QElapsedTimer>
@@ -34,9 +35,9 @@ int main(int argc, char **argv)
     QQuickStyle::setStyle("Basic");
     QGuiApplication app(argc, argv);
     QCoreApplication::setApplicationName("Lumina");
-    QCoreApplication::setApplicationVersion("0.0.1-m0");
+    QCoreApplication::setApplicationVersion("0.1.0-ui-preview");
     QCommandLineParser parser;
-    parser.setApplicationDescription("Lumina M0 — libmpv/Qt Quick rendering spike");
+    parser.setApplicationDescription("Lumina — a minimal desktop media player");
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addOption({"smoke-test", "Run the 10-second visible M0 acceptance probe."});
@@ -54,13 +55,23 @@ int main(int argc, char **argv)
         // Destruction order: QML window/renderer, state, controller/core.
         MpvController controller;
         PlayerState state(controller);
+        WindowChrome chrome;
         QQmlApplicationEngine engine;
         qmlRegisterType<MpvRenderItem>("Lumina", 1, 0, "MpvRenderItem");
         engine.rootContext()->setContextProperty("Player", &state);
+        engine.rootContext()->setContextProperty("Chrome", &chrome);
+        engine.rootContext()->setContextProperty("SmokeTest", smoke);
         engine.load(QUrl("qrc:/qml/Main.qml"));
         if (engine.rootObjects().isEmpty())
             return 2;
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        if (!window)
+            return 2;
+        chrome.attach(window);
+        if (smoke) {
+            window->setWidth(1280);
+            window->setHeight(720);
+        }
         auto *video = window->findChild<MpvRenderItem *>("videoSurface");
         if (!video)
             return 2;
@@ -75,8 +86,12 @@ int main(int argc, char **argv)
             qCritical().noquote() << "OpenGL renderer initialization failed:" << error;
             app.exit(3);
         });
+        bool initialMediaOpened = false;
         QObject::connect(video, &MpvRenderItem::rendererReady, &app, [&] {
             window->setProperty("renderReady", true);
+            if (initialMediaOpened)
+                return;
+            initialMediaOpened = true;
             if (smoke)
                 controller.command({"set", "loop-file", "inf"});
             if (!parser.positionalArguments().isEmpty())
@@ -145,7 +160,7 @@ int main(int argc, char **argv)
                     && metrics->renderErrors.load() == 0 && metrics->renderThreadIsSeparate.load()
                     && videoFps >= 57.0 && uiFps >= 57.0 && p95 < 30.0 && imageSaved;
                 const QJsonObject report{
-                    {"milestone", "M0"}, {"passed", passed}, {"qt", qVersion()},
+                    {"milestone", "UI preview"}, {"passed", passed}, {"qt", qVersion()},
                     {"mpv", mpvVersion}, {"hwdec", hwdec},
                     {"graphicsApi", "OpenGL"}, {"blur", true}, {"sampleSeconds", elapsed},
                     {"newVideoFramesPerSecond", videoFps}, {"uiSwapsPerSecond", uiFps},
