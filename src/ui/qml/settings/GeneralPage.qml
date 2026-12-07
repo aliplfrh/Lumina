@@ -46,6 +46,35 @@ PrefPage {
     }
 
     PrefSection {
+        title: qsTr("Window & instances")
+        PrefRow {
+            label: qsTr("Use a single window")
+            caption: qsTr("Opening files from File Explorer reuses the running Lumina window instead of launching a new one")
+            keywords: "single instance window reuse explorer multiple"
+            Switch {
+                checked: page.prefs ? page.prefs.singleInstance : true
+                onToggled: if (page.prefs) page.prefs.singleInstance = checked
+            }
+        }
+        PrefRow {
+            label: qsTr("When opening another file")
+            caption: qsTr("Action taken when another file is sent to the running window")
+            keywords: "single instance replace append enqueue playlist"
+            PopUpButton {
+                width: Metrics.settingsControlWidth
+                enabled: page.prefs ? page.prefs.singleInstance : true
+                label: qsTr("When opening another file")
+                model: [
+                    { value: "replace", label: qsTr("Play immediately") },
+                    { value: "append", label: qsTr("Add to playlist") }
+                ]
+                currentValue: page.prefs ? page.prefs.singleInstanceAction : "replace"
+                onActivated: value => { if (page.prefs) page.prefs.singleInstanceAction = value }
+            }
+        }
+    }
+
+    PrefSection {
         title: qsTr("When playback finishes")
         PrefRow {
             label: qsTr("After the last item")
@@ -101,6 +130,56 @@ PrefPage {
             Switch {
                 checked: page.prefs ? page.prefs.screenshotIncludeSubtitles : true
                 onToggled: if (page.prefs) page.prefs.screenshotIncludeSubtitles = checked
+            }
+        }
+    }
+
+    PrefSection {
+        id: updatesSection
+        title: qsTr("Updates")
+        readonly property bool hasUpdater: typeof Updater !== "undefined"
+        readonly property string installedVersion: hasUpdater && Updater.currentVersion
+                                                   ? Updater.currentVersion
+                                                   : (typeof AppInfo !== "undefined" ? AppInfo.version : "")
+
+        PrefRow {
+            label: qsTr("Lumina %1").arg(updatesSection.installedVersion ? "v" + updatesSection.installedVersion : "")
+            caption: {
+                if (!updatesSection.hasUpdater)
+                    return qsTr("Update checker is unavailable in preview mode")
+                if (Updater.status === "checking")
+                    return qsTr("Checking GitHub Releases for updates…")
+                if (Updater.status === "updateAvailable")
+                    return Updater.isPrerelease
+                           ? qsTr("Lumina v%1 (pre-release) is available on GitHub.").arg(Updater.latestVersion)
+                           : qsTr("Lumina v%1 is available on GitHub.").arg(Updater.latestVersion)
+                if (Updater.status === "upToDate")
+                    return qsTr("You are on the latest version (v%1).").arg(Updater.latestVersion || updatesSection.installedVersion)
+                if (Updater.status === "error")
+                    return Updater.errorMessage
+                return qsTr("Check GitHub Releases for a newer installer or portable build")
+            }
+            keywords: "update check version release github upgrade"
+
+            RowLayout {
+                spacing: Metrics.space2
+                PushButton {
+                    visible: updatesSection.hasUpdater && Updater.status === "updateAvailable"
+                    tone: "accent"
+                    text: qsTr("Download…")
+                    onClicked: {
+                        if (updatesSection.hasUpdater)
+                            Qt.openUrlExternally(Updater.latestUrl)
+                    }
+                }
+                PushButton {
+                    text: (updatesSection.hasUpdater && Updater.checking) ? qsTr("Checking…") : qsTr("Check for updates")
+                    enabled: updatesSection.hasUpdater && !Updater.checking
+                    onClicked: {
+                        if (updatesSection.hasUpdater)
+                            Updater.checkForUpdates()
+                    }
+                }
             }
         }
     }

@@ -1,6 +1,9 @@
 #include "AppInfo.h"
 
 #include <QCoreApplication>
+#include <QFont>
+#include <QFontDatabase>
+#include <QGuiApplication>
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
@@ -25,6 +28,59 @@ QString AppInfo::displayName()
 QString AppInfo::version() const
 {
     return QCoreApplication::applicationVersion();
+}
+
+namespace {
+QString s_uiFontFamily = QStringLiteral("Inter");
+}
+
+QString AppInfo::uiFontFamily()
+{
+    return s_uiFontFamily;
+}
+
+QString AppInfo::initUiFont()
+{
+    static const char *const kBundledFonts[] = {
+        ":/fonts/Inter-Regular.ttf",
+        ":/fonts/Inter-Medium.ttf",
+        ":/fonts/Inter-SemiBold.ttf",
+        ":/fonts/Inter-Bold.ttf",
+    };
+
+    QString bundledFamily;
+    for (const char *path : kBundledFonts) {
+        const int id = QFontDatabase::addApplicationFont(QString::fromLatin1(path));
+        if (id >= 0 && bundledFamily.isEmpty()) {
+            const QStringList families = QFontDatabase::applicationFontFamilies(id);
+            if (!families.isEmpty())
+                bundledFamily = families.first();
+        }
+    }
+
+    const QStringList available = QFontDatabase::families();
+    QString primary;
+    if (available.contains(QStringLiteral("SF Pro Text"), Qt::CaseInsensitive))
+        primary = QStringLiteral("SF Pro Text");
+    else if (available.contains(QStringLiteral("SF Pro Display"), Qt::CaseInsensitive))
+        primary = QStringLiteral("SF Pro Display");
+    else if (!bundledFamily.isEmpty())
+        primary = bundledFamily;
+    else
+        primary = QStringLiteral("Segoe UI Variable Text");
+
+    s_uiFontFamily = primary;
+
+    QFont appFont(primary);
+    appFont.setFamilies({
+        primary,
+        QStringLiteral("Inter"),
+        QStringLiteral("Segoe UI Variable Text"),
+        QStringLiteral("Segoe UI")
+    });
+    appFont.setStyleStrategy(QFont::PreferAntialias);
+    QGuiApplication::setFont(appFont);
+    return primary;
 }
 
 void AppInfo::setWindowAppId(quintptr windowHandle)

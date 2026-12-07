@@ -2,9 +2,11 @@
 #include "core/MpvRenderItem.h"
 #include "core/PlayerState.h"
 #include "core/Preferences.h"
+#include "core/UpdateChecker.h"
 #include "AppInfo.h"
 #include "Associations.h"
 #include "FileAssociations.h"
+#include "SingleInstance.h"
 #include "WindowChrome.h"
 
 #include <QCommandLineParser>
@@ -42,7 +44,7 @@ int main(int argc, char **argv)
     QGuiApplication app(argc, argv);
     QCoreApplication::setOrganizationName("Lumina");
     QCoreApplication::setApplicationName("Lumina");
-    QCoreApplication::setApplicationVersion("0.1.2");
+    QCoreApplication::setApplicationVersion("0.1.3");
     QGuiApplication::setApplicationDisplayName(AppInfo::displayName());
     QGuiApplication::setWindowIcon(QIcon(":/branding/lumina.png"));
     QCommandLineParser parser;
@@ -61,9 +63,16 @@ int main(int argc, char **argv)
         "Remove Lumina's per-user registration and exit."});
     parser.addOption({"set-defaults",
         "Register Lumina, then open the Windows page that confirms defaults."});
+    parser.addOption({"categories",
+        "Comma-separated format categories to register: video,audio,playlist.",
+        "list"});
+    parser.addOption({"register-context-menu",
+        "Add 'Play with Lumina' to the File Explorer context menu and exit."});
+    parser.addOption({"unregister-context-menu",
+        "Remove 'Play with Lumina' from the File Explorer context menu and exit."});
     parser.addOption({"list-types",
         "Print the file types Lumina registers, one per line, and exit."});
-    parser.addPositionalArgument("file", "Local video to play.", "[file]");
+    parser.addPositionalArgument("file", "Local video to play.", "[file...]");
     parser.process(app);
     const bool smoke = parser.isSet("smoke-test");
     const bool geometryReport = parser.isSet("geometry-report");
@@ -71,22 +80,36 @@ int main(int argc, char **argv)
     // Registration is a maintenance action: it must not need a window, a
     // renderer or mpv, so it runs before any of those are created.
     if (parser.isSet("list-types")) {
-        const auto types = FileAssociations::extensions();
+        QStringList cats;
+        if (parser.isSet("categories"))
+            cats = parser.value("categories").split(',', Qt::SkipEmptyParts);
+        const auto types = FileAssociations::extensionsForCategories(cats);
         for (const auto &ext : types)
             std::printf("%s\n", qUtf8Printable(ext));
         return types.isEmpty() ? 2 : 0;
     }
     if (parser.isSet("register-defaults") || parser.isSet("unregister-defaults")
-        || parser.isSet("set-defaults")) {
+        || parser.isSet("set-defaults") || parser.isSet("register-context-menu")
+        || parser.isSet("unregister-context-menu")) {
         QTextStream out(stdout);
         QTextStream err(stderr);
         bool ok = true;
+        QStringList cats;
+        if (parser.isSet("categories"))
+            cats = parser.value("categories").split(',', Qt::SkipEmptyParts);
+
         if (parser.isSet("unregister-defaults")) {
             ok = Associations::unregisterForCurrentUser(out);
         } else {
-            ok = Associations::registerForCurrentUser(out, err);
-            if (ok && parser.isSet("set-defaults"))
-                FileAssociations::openDefaultAppsSettings();
+            if (parser.isSet("register-defaults") || parser.isSet("set-defaults")) {
+                ok = Associations::registerForCurrentUser(out, err, cats);
+                if (ok && parser.isSet("set-defaults"))
+                    FileAssociations::openDefaultAppsSettings();
+            }
+            if (ok && parser.isSet("register-context-menu"))
+                ok = Associations::registerContextMenu(out, err);
+            if (ok && parser.isSet("unregister-context-menu"))
+                ok = Associations::unregisterContextMenu(out);
         }
         out.flush();
         err.flush();
@@ -97,9 +120,28 @@ int main(int argc, char **argv)
         return 2;
     }
 
+    // Load bundled Inter font (SF Pro-like) before initializing QML surfaces.
+    AppInfo::initUiFont();
+
     try {
         // Destruction order: QML window/renderer, state, controller/core.
         Preferences prefs(nullptr, QString(), smoke || geometryReport);
+        SingleInstance singleInstance;
+        const bool useSingleInstance = !smoke && !geometryReport;
+        if (useSingleInstance && prefs.singleInstance()) {
+            if (singleInstance.sendToPrimary(parser.positionalArguments()))
+                return 0;
+            singleInstance.startServer();
+        }
+        if (useSingleInstance) {
+            QObject::connect(&prefs, &Preferences::singleInstanceChanged, &app, [&] {
+                if (prefs.singleInstance())
+                    singleInstance.startServer();
+                else
+                    singleInstance.stopServer();
+            });
+        }
+
         MpvController controller;
         prefs.bindToMpv(&controller, !(smoke || geometryReport));
         PlayerState state(controller);
@@ -107,6 +149,7 @@ int main(int argc, char **argv)
         WindowChrome chrome;
         AppInfo appInfo;
         FileAssociations fileTypes;
+        UpdateChecker updater(QCoreApplication::applicationVersion());
         QQmlApplicationEngine engine;
         qmlRegisterType<MpvRenderItem>("Lumina", 1, 0, "MpvRenderItem");
         engine.rootContext()->setContextProperty("Player", &state);
@@ -114,6 +157,7 @@ int main(int argc, char **argv)
         engine.rootContext()->setContextProperty("Chrome", &chrome);
         engine.rootContext()->setContextProperty("AppInfo", &appInfo);
         engine.rootContext()->setContextProperty("FileTypes", &fileTypes);
+        engine.rootContext()->setContextProperty("Updater", &updater);
         engine.rootContext()->setContextProperty("SmokeTest", smoke);
         engine.load(QUrl("qrc:/qml/Main.qml"));
         if (engine.rootObjects().isEmpty())
@@ -155,9 +199,29 @@ int main(int argc, char **argv)
                 // reports its display size (UI-PRD S1 window sizing).
                 if (!smoke)
                     window->setProperty("pendingFit", true);
-                state.openFile(parser.positionalArguments().first());
+                state.openFiles(parser.positionalArguments());
             }
         });
+        if (useSingleInstance) {
+            QObject::connect(&singleInstance, &SingleInstance::activationRequested, &app,
+                [&](const QStringList &files) {
+                    if (window->visibility() == QWindow::Minimized)
+                        window->showNormal();
+                    window->raise();
+                    window->requestActivate();
+                    if (!files.isEmpty()) {
+                        if (prefs.singleInstanceAction() == QStringLiteral("append")) {
+                            if (!state.hasMedia())
+                                window->setProperty("pendingFit", true);
+                            state.enqueueFiles(files);
+                        } else {
+                            if (!state.hasMedia())
+                                window->setProperty("pendingFit", true);
+                            state.openFiles(files);
+                        }
+                    }
+                });
+        }
 
         // Video geometry arrives once the decoder and VO are configured; query
         // it directly as a fallback for the observed property.

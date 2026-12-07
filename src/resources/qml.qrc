@@ -242,6 +242,12 @@
     <file alias="doc_wmv-32x32.png">./icons/doc/doc_wmv-32x32.png</file>
     <file alias="doc_wmv-32x32@2x.png">./icons/doc/doc_wmv-32x32@2x.png</file>
   </qresource>
+  <qresource prefix="/fonts">
+    <file alias="Inter-Bold.ttf">./fonts/Inter-Bold.ttf</file>
+    <file alias="Inter-Medium.ttf">./fonts/Inter-Medium.ttf</file>
+    <file alias="Inter-Regular.ttf">./fonts/Inter-Regular.ttf</file>
+    <file alias="Inter-SemiBold.ttf">./fonts/Inter-SemiBold.ttf</file>
+  </qresource>
   <qresource prefix="/preview">
     <file alias="DefaultApps.qml">../../tools/preview/DefaultApps.qml</file>
     <file alias="Gallery.qml">../../tools/preview/Gallery.qml</file>

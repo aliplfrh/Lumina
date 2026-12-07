@@ -1,0 +1,118 @@
+name: Windows CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build & Unit Tests (Windows x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Qt 6.8.3 (MSVC 2022 x64)
+        id: qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: 'windows'
+          target: 'desktop'
+          arch: 'win64_msvc2022_64'
+          modules: 'qtshadertools qtimageformats'
+          cache: true
+
+      - name: Parse libmpv SDK metadata
+        id: mpv_meta
+        shell: pwsh
+        run: |
+          $text = Get-Content third_party/mpv/VERSION.txt -Raw
+          $url = [regex]::Match($text, '(?m)^URL:\s*(\S+)').Groups[1].Value
+          $archiveSha = [regex]::Match($text, '(?m)^Archive SHA256:\s*([0-9a-fA-F]+)').Groups[1].Value.ToLowerInvariant()
+          $dllSha = [regex]::Match($text, '(?m)^libmpv-2\.dll SHA256:\s*([0-9a-fA-F]+)').Groups[1].Value.ToLowerInvariant()
+          if (-not $url -or -not $archiveSha -or -not $dllSha) {
+            throw 'Failed to parse third_party/mpv/VERSION.txt'
+          }
+          "url=$url" >> $env:GITHUB_OUTPUT
+          "archive_sha=$archiveSha" >> $env:GITHUB_OUTPUT
+          "dll_sha=$dllSha" >> $env:GITHUB_OUTPUT
+
+      - name: Cache libmpv-2.dll
+        id: mpv_cache
+        uses: actions/cache@v4
+        with:
+          path: third_party/mpv/libmpv-2.dll
+          key: libmpv-${{ steps.mpv_meta.outputs.dll_sha }}
+
+      - name: Download and verify libmpv SDK
+        if: steps.mpv_cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'mpv-dev.7z'
+          $extract = Join-Path $env:RUNNER_TEMP 'mpv-dev'
+          Invoke-WebRequest -Uri '${{ steps.mpv_meta.outputs.url }}' -OutFile $archive
+          $gotArchive = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($gotArchive -ne '${{ steps.mpv_meta.outputs.archive_sha }}') {
+            throw "libmpv archive SHA256 mismatch: $gotArchive"
+          }
+          & 7z x $archive "-o$extract" -y | Out-Null
+          $dll = Get-ChildItem $extract -Recurse -Filter 'libmpv-2.dll' | Select-Object -First 1
+          if (-not $dll) { throw 'libmpv-2.dll not found in archive' }
+          $gotDll = (Get-FileHash $dll.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($gotDll -ne '${{ steps.mpv_meta.outputs.dll_sha }}') {
+            throw "libmpv-2.dll SHA256 mismatch: $gotDll"
+          }
+          Copy-Item $dll.FullName -Destination third_party/mpv/libmpv-2.dll -Force
+
+      - name: Build Lumina (Release)
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1 -QtRoot '${{ steps.qt.outputs.qt-root-dir }}'
+
+      - name: Verify compiled CLI metadata
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Invoke-Lumina([string[]]$ArgList) {
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = (Resolve-Path build/Lumina.exe).Path
+            $psi.Arguments = $ArgList -join ' '
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $psi.CreateNoWindow = $true
+            $p = [System.Diagnostics.Process]::Start($psi)
+            $out = $p.StandardOutput.ReadToEnd()
+            $err = $p.StandardError.ReadToEnd()
+            $p.WaitForExit()
+            if ($p.ExitCode -ne 0) { throw "Lumina $($ArgList -join ' ') failed ($($p.ExitCode)): $err" }
+            return $out.Trim()
+          }
+          Write-Host (Invoke-Lumina @('--version'))
+          $types = (Invoke-Lumina @('--list-types')) -split "`r?`n" | Where-Object { $_.Trim() }
+          Write-Host "Registered extension count: $($types.Count)"
+          if ($types.Count -lt 50) { throw "Unexpected extension count: $($types.Count)" }
+
+      - name: Run unit test suites
+        shell: pwsh
+        run: |
+          $env:PATH = '${{ steps.qt.outputs.qt-root-dir }}\bin;' + $env:PATH
+          ctest --test-dir build --output-on-failure
+
+      - name: Upload test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: build/*-results.xml
+          if-no-files-found: ignore

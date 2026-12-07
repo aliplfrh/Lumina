@@ -21,8 +21,9 @@ QtObject {
     readonly property int radiusChip: 999
     readonly property int radiusArtwork: 8
 
-    // Typography.
-    readonly property string fontFamily: "Segoe UI Variable Text"
+    // Typography (macOS-like SF Pro when installed, bundled Inter otherwise).
+    readonly property string fontFamily: typeof AppInfo !== "undefined" && AppInfo.uiFontFamily
+                                         ? AppInfo.uiFontFamily : "Inter"
     readonly property string fontMono: "Cascadia Mono"
     readonly property int fontTitle: 13
     readonly property int fontSection: 11

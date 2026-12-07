@@ -1,13 +1,34 @@
 #include <windows.h>
 
 // Explorer, the taskbar, the Start menu and the installer read the icon and
-// version resource from the executable itself. The icon must therefore be
-// compiled in. Icon ids are referenced by the shell as index 0 of the group.
+// version resource from the executable itself. Icon ID 1 is the app icon;
+// IDs 101-120 are per-format document icons referenced by ProgID DefaultIcon.
 1 ICON "icons/lumina.ico"
 
+101 ICON "icons/doc-ico/doc_mp4.ico"
+102 ICON "icons/doc-ico/doc_mkv.ico"
+103 ICON "icons/doc-ico/doc_webm.ico"
+104 ICON "icons/doc-ico/doc_avi.ico"
+105 ICON "icons/doc-ico/doc_qt.ico"
+106 ICON "icons/doc-ico/doc_ts.ico"
+107 ICON "icons/doc-ico/doc_flv.ico"
+108 ICON "icons/doc-ico/doc_wmv.ico"
+109 ICON "icons/doc-ico/doc_asf.ico"
+110 ICON "icons/doc-ico/doc_rm.ico"
+111 ICON "icons/doc-ico/doc_3gp.ico"
+112 ICON "icons/doc-ico/doc_other_v.ico"
+113 ICON "icons/doc-ico/doc_mp3.ico"
+114 ICON "icons/doc-ico/doc_m4a.ico"
+115 ICON "icons/doc-ico/doc_aac.ico"
+116 ICON "icons/doc-ico/doc_flac.ico"
+117 ICON "icons/doc-ico/doc_wav.ico"
+118 ICON "icons/doc-ico/doc_ogg.ico"
+119 ICON "icons/doc-ico/doc_other_a.ico"
+120 ICON "icons/doc-ico/doc_list.ico"
+
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 0,1,0,0
- PRODUCTVERSION 0,1,0,0
+ FILEVERSION 0,1,3,0
+ PRODUCTVERSION 0,1,3,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS VOS_NT_WINDOWS32
@@ -20,12 +41,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Lumina"
             VALUE "FileDescription", "Lumina media player"
-            VALUE "FileVersion", "0.1.0.0"
+            VALUE "FileVersion", "0.1.3.0"
             VALUE "InternalName", "Lumina"
             VALUE "LegalCopyright", "Copyright (C) Lumina contributors"
             VALUE "OriginalFilename", "Lumina.exe"
             VALUE "ProductName", "Lumina"
-            VALUE "ProductVersion", "0.1.0.0"
+            VALUE "ProductVersion", "0.1.3.0"
         END
     END
     BLOCK "VarFileInfo"

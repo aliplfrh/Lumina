@@ -22,8 +22,14 @@ private slots:
             QCOMPARE(p.resumeBehavior(), QStringLiteral("never"));
             QCOMPARE(p.afterPlayback(), QStringLiteral("rewind"));
             QCOMPARE(p.autoHideSeconds(), 1.5);
+            QCOMPARE(p.singleInstance(), true);
+            QCOMPARE(p.singleInstanceAction(), QStringLiteral("replace"));
+            QCOMPARE(p.defaultPromptDismissed(), false);
 
             p.setResumeBehavior(QStringLiteral("always"));
+            p.setSingleInstance(false);
+            p.setSingleInstanceAction(QStringLiteral("append"));
+            p.setDefaultPromptDismissed(true);
             p.setPauseOnOpen(true);
             p.setAutoLoadSiblings(false);
             p.setAfterPlayback(QStringLiteral("loop"));
@@ -51,6 +57,9 @@ private slots:
 
         Preferences reloaded(nullptr, ini, false);
         QCOMPARE(reloaded.resumeBehavior(), QStringLiteral("always"));
+        QCOMPARE(reloaded.singleInstance(), false);
+        QCOMPARE(reloaded.singleInstanceAction(), QStringLiteral("append"));
+        QCOMPARE(reloaded.defaultPromptDismissed(), true);
         QCOMPARE(reloaded.pauseOnOpen(), true);
         QCOMPARE(reloaded.autoLoadSiblings(), false);
         QCOMPARE(reloaded.afterPlayback(), QStringLiteral("loop"));
@@ -82,6 +91,9 @@ private slots:
         QCOMPARE(reloaded.resumeBehavior(), QStringLiteral("never"));
         QCOMPARE(reloaded.afterPlayback(), QStringLiteral("rewind"));
         QCOMPARE(reloaded.autoHideSeconds(), 1.5);
+        QCOMPARE(reloaded.singleInstance(), true);
+        QCOMPARE(reloaded.singleInstanceAction(), QStringLiteral("replace"));
+        QCOMPARE(reloaded.defaultPromptDismissed(), false);
         QCOMPARE(reloaded.recentFiles().size(), 0);
         QCOMPARE(reloaded.hwdec(), QStringLiteral("auto-safe"));
         QCOMPARE(reloaded.maxVolume(), 130);

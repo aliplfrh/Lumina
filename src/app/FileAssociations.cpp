@@ -6,7 +6,9 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QRegularExpression>
+#include <QSet>
 #include <QSettings>
 #include <QStringList>
 
@@ -18,6 +20,7 @@
 #include <shlobj.h>
 #include <shlguid.h>
 #include <shobjidl.h>
+#include <shellapi.h>
 #endif
 
 namespace {
@@ -25,26 +28,145 @@ namespace {
 constexpr const char *kProgId = "Lumina.Media";
 constexpr const char *kAppId = "Lumina";
 
-QStringList parseList(const QByteArray &text)
+struct FormatGroup {
+    const char *progId;
+    const char *friendlyName;
+    int iconResourceId;
+};
+
+struct CategorizedExtensions {
+    QStringList all;
+    QStringList video;
+    QStringList audio;
+    QStringList playlist;
+};
+
+FormatGroup groupForExtension(const QString &rawExt)
 {
-    QStringList extensions;
+    QString ext = rawExt.trimmed().toLower();
+    if (!ext.startsWith(QLatin1Char('.')))
+        ext.prepend(QLatin1Char('.'));
+
+    if (ext == ".mp4") return {"Lumina.Video.MP4", "Lumina MP4 Video", 101};
+    if (ext == ".mkv") return {"Lumina.Video.MKV", "Lumina MKV Video", 102};
+    if (ext == ".webm") return {"Lumina.Video.WebM", "Lumina WebM Video", 103};
+    if (ext == ".avi") return {"Lumina.Video.AVI", "Lumina AVI Video", 104};
+    if (ext == ".mov") return {"Lumina.Video.MOV", "Lumina QuickTime Video", 105};
+    if (ext == ".ts" || ext == ".m2ts" || ext == ".mts")
+        return {"Lumina.Video.TS", "Lumina Transport Stream Video", 106};
+    if (ext == ".flv" || ext == ".f4v")
+        return {"Lumina.Video.FLV", "Lumina Flash Video", 107};
+    if (ext == ".wmv") return {"Lumina.Video.WMV", "Lumina WMV Video", 108};
+    if (ext == ".asf") return {"Lumina.Video.ASF", "Lumina ASF Video", 109};
+    if (ext == ".rm" || ext == ".rmvb" || ext == ".ra")
+        return {"Lumina.Video.RM", "Lumina RealMedia File", 110};
+    if (ext == ".3gp" || ext == ".3g2")
+        return {"Lumina.Video.3GP", "Lumina 3GP Video", 111};
+
+    if (ext == ".mp3") return {"Lumina.Audio.MP3", "Lumina MP3 Audio", 113};
+    if (ext == ".m4a" || ext == ".m4b")
+        return {"Lumina.Audio.M4A", "Lumina M4A Audio", 114};
+    if (ext == ".aac") return {"Lumina.Audio.AAC", "Lumina AAC Audio", 115};
+    if (ext == ".flac") return {"Lumina.Audio.FLAC", "Lumina FLAC Audio", 116};
+    if (ext == ".wav" || ext == ".wave")
+        return {"Lumina.Audio.WAV", "Lumina WAV Audio", 117};
+    if (ext == ".ogg" || ext == ".oga" || ext == ".opus")
+        return {"Lumina.Audio.OGG", "Lumina Ogg Audio", 118};
+
+    if (ext == ".m3u" || ext == ".m3u8" || ext == ".pls" || ext == ".xspf")
+        return {"Lumina.Playlist", "Lumina Media Playlist", 120};
+
+    static const QSet<QString> kOtherAudio = {
+        ".ac3", ".eac3", ".dts", ".wma", ".aiff", ".aif", ".ape", ".mka",
+        ".amr", ".awb", ".wv", ".tta", ".tak", ".spx", ".au", ".snd"
+    };
+    if (kOtherAudio.contains(ext))
+        return {"Lumina.Audio.Other", "Lumina Audio File", 119};
+
+    return {"Lumina.Video.Other", "Lumina Video File", 112};
+}
+
+QStringList allKnownProgIds()
+{
+    return {
+        QStringLiteral("Lumina.Media"),
+        QStringLiteral("Lumina.Video.MP4"),
+        QStringLiteral("Lumina.Video.MKV"),
+        QStringLiteral("Lumina.Video.WebM"),
+        QStringLiteral("Lumina.Video.AVI"),
+        QStringLiteral("Lumina.Video.MOV"),
+        QStringLiteral("Lumina.Video.TS"),
+        QStringLiteral("Lumina.Video.FLV"),
+        QStringLiteral("Lumina.Video.WMV"),
+        QStringLiteral("Lumina.Video.ASF"),
+        QStringLiteral("Lumina.Video.RM"),
+        QStringLiteral("Lumina.Video.3GP"),
+        QStringLiteral("Lumina.Video.Other"),
+        QStringLiteral("Lumina.Audio.MP3"),
+        QStringLiteral("Lumina.Audio.M4A"),
+        QStringLiteral("Lumina.Audio.AAC"),
+        QStringLiteral("Lumina.Audio.FLAC"),
+        QStringLiteral("Lumina.Audio.WAV"),
+        QStringLiteral("Lumina.Audio.OGG"),
+        QStringLiteral("Lumina.Audio.Other"),
+        QStringLiteral("Lumina.Playlist"),
+    };
+}
+
+CategorizedExtensions parseCategorized(const QByteArray &text)
+{
+    CategorizedExtensions result;
     static const QRegularExpression whitespace(QStringLiteral("\\s+"));
+    QString currentCategory;
+
     for (const auto &rawLine : QString::fromUtf8(text).split('\n')) {
         const auto line = rawLine.trimmed();
-        if (line.isEmpty() || line.startsWith('#'))
+        if (line.isEmpty())
             continue;
+        if (line.startsWith('#')) {
+            const QString heading = line.mid(1).trimmed().toLower();
+            if (heading.startsWith(QStringLiteral("video")))
+                currentCategory = QStringLiteral("video");
+            else if (heading.startsWith(QStringLiteral("audio")))
+                currentCategory = QStringLiteral("audio");
+            else if (heading.startsWith(QStringLiteral("playlist")))
+                currentCategory = QStringLiteral("playlist");
+            continue;
+        }
         for (const auto &token : line.split(whitespace, Qt::SkipEmptyParts)) {
             auto ext = token.trimmed().toLower();
             if (ext.isEmpty())
                 continue;
             if (!ext.startsWith('.'))
                 ext.prepend('.');
-            if (!extensions.contains(ext))
-                extensions.append(ext);
+            if (!result.all.contains(ext))
+                result.all.append(ext);
+            if (currentCategory == QStringLiteral("video") && !result.video.contains(ext))
+                result.video.append(ext);
+            else if (currentCategory == QStringLiteral("audio") && !result.audio.contains(ext))
+                result.audio.append(ext);
+            else if (currentCategory == QStringLiteral("playlist") && !result.playlist.contains(ext))
+                result.playlist.append(ext);
         }
     }
-    extensions.sort();
-    return extensions;
+    result.all.sort();
+    result.video.sort();
+    result.audio.sort();
+    result.playlist.sort();
+    return result;
+}
+
+const CategorizedExtensions &cachedExtensions()
+{
+    static const CategorizedExtensions cached = [] {
+        QFile file(QStringLiteral(":/associations/file-associations.txt"));
+        if (!file.open(QIODevice::ReadOnly)) {
+            qWarning("Lumina: qrc:/associations/file-associations.txt is missing");
+            return CategorizedExtensions{};
+        }
+        return parseCategorized(file.readAll());
+    }();
+    return cached;
 }
 
 #ifdef Q_OS_WIN
@@ -80,14 +202,32 @@ QString fileExtsKey(const QString &suffix)
                           "\\Explorer\\FileExts\\%1").arg(suffix);
 }
 
+QStringList contextMenuKeys()
+{
+    return {
+        classesKey(QStringLiteral("SystemFileAssociations\\video\\shell\\PlayWithLumina")),
+        classesKey(QStringLiteral("SystemFileAssociations\\audio\\shell\\PlayWithLumina")),
+        classesKey(QStringLiteral("Directory\\shell\\PlayWithLumina")),
+    };
+}
+
 QString executablePath()
 {
     return QCoreApplication::applicationFilePath();
 }
 
-QString iconReference()
+QString appIconReference()
 {
     return QDir::toNativeSeparators(executablePath()) + QStringLiteral(",0");
+}
+
+QString resourceIconReference(int resourceId)
+{
+    // Negative numbers select an exact Win32 RT_GROUP_ICON resource ID from
+    // Lumina.exe (lumina.rc defines IDs 101-120 for per-format document icons).
+    if (resourceId <= 1)
+        return appIconReference();
+    return QDir::toNativeSeparators(executablePath()) + QStringLiteral(",-%1").arg(resourceId);
 }
 
 QString openCommand()
@@ -118,10 +258,10 @@ void clearKey(const QString &key)
    express REG_NONE). `key` is a full HKEY_CURRENT_USER\... path. */
 void writeNone(const QString &key, const QString &name)
 {
-    static const QString prefix = QStringLiteral("HKEY_CURRENT_USER\\");
-    if (!key.startsWith(prefix, Qt::CaseInsensitive))
+    const QString sub = FileAssociations::stripHkcuPrefix(key);
+    if (sub.isEmpty())
         return;
-    const auto subKey = key.mid(prefix.size()).toStdWString();
+    const auto subKey = sub.toStdWString();
     HKEY handle = nullptr;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, subKey.c_str(), 0, nullptr, 0,
                         KEY_SET_VALUE, nullptr, &handle, nullptr) != ERROR_SUCCESS) {
@@ -132,10 +272,9 @@ void writeNone(const QString &key, const QString &name)
     RegCloseKey(handle);
 }
 
-/* Rewrites `key` so it holds exactly `names`. Individual values are removed by
-   name rather than deleting the key: deleting a key that this process still
-   has open leaves it in a "marked for deletion" state, after which every write
-   to the same path silently fails until the handle closes. */
+/* Rewrites `key` so it holds exactly `names` -> `value`. Individual values are
+   removed by name rather than deleting the key: deleting a key that this
+   process still has open leaves it in a "marked for deletion" state. */
 void writeValueSet(const QString &key, const QStringList &names, const QString &value)
 {
     QSettings settings(key, QSettings::NativeFormat);
@@ -146,6 +285,19 @@ void writeValueSet(const QString &key, const QStringList &names, const QString &
     }
     for (const auto &name : names)
         settings.setValue(name, value);
+    settings.sync();
+}
+
+void writeValueMap(const QString &key, const QHash<QString, QString> &entries)
+{
+    QSettings settings(key, QSettings::NativeFormat);
+    const auto existing = settings.childKeys();
+    for (const auto &name : existing) {
+        if (!entries.contains(name))
+            settings.remove(name);
+    }
+    for (auto it = entries.cbegin(); it != entries.cend(); ++it)
+        settings.setValue(it.key(), it.value());
     settings.sync();
 }
 
@@ -161,8 +313,10 @@ QString readString(const QString &key, const QString &name)
 bool userChoiceIsEmpty(const QString &ext)
 {
     HKEY handle = nullptr;
-    const auto path = userChoiceKey(ext).toStdWString();
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, KEY_READ, &handle) != ERROR_SUCCESS)
+    const auto subPath = FileAssociations::stripHkcuPrefix(userChoiceKey(ext)).toStdWString();
+    if (subPath.empty())
+        return false;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, subPath.c_str(), 0, KEY_READ, &handle) != ERROR_SUCCESS)
         return false;
     wchar_t buffer[512];
     DWORD size = sizeof(buffer);
@@ -186,11 +340,13 @@ bool userChoiceIsEmpty(const QString &ext)
    job. */
 bool deleteKeyTree(const QString &key)
 {
-    const auto path = key.toStdWString();
-    RegDeleteTreeW(HKEY_CURRENT_USER, path.c_str());
-    RegDeleteKeyW(HKEY_CURRENT_USER, path.c_str());
+    const auto subPath = FileAssociations::stripHkcuPrefix(key).toStdWString();
+    if (subPath.empty())
+        return false;
+    RegDeleteTreeW(HKEY_CURRENT_USER, subPath.c_str());
+    RegDeleteKeyW(HKEY_CURRENT_USER, subPath.c_str());
     HKEY handle = nullptr;
-    const bool gone = RegOpenKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, KEY_READ, &handle)
+    const bool gone = RegOpenKeyExW(HKEY_CURRENT_USER, subPath.c_str(), 0, KEY_READ, &handle)
         != ERROR_SUCCESS;
     if (handle)
         RegCloseKey(handle);
@@ -203,7 +359,36 @@ bool progIdRegistered(const QString &progId)
 {
     const QSettings command(classesKey(progId + QStringLiteral("\\shell\\open\\command")),
                             QSettings::NativeFormat);
-    return command.contains(QStringLiteral("."));
+    if (command.contains(QStringLiteral(".")))
+        return true;
+    // Also check HKCR/HKLM so system-wide apps (e.g. VLC, WMP) are not falsely
+    // treated as uninstalled when they only live in HKEY_CLASSES_ROOT.
+    const QSettings systemCmd(
+        QStringLiteral("HKEY_CLASSES_ROOT\\%1\\shell\\open\\command").arg(progId),
+        QSettings::NativeFormat);
+    return systemCmd.contains(QStringLiteral("."));
+}
+
+bool isWindows11OrLater()
+{
+    const QSettings ver(
+        QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"),
+        QSettings::NativeFormat);
+    bool ok = false;
+    const int build = ver.value(QStringLiteral("CurrentBuildNumber")).toString().toInt(&ok);
+    return ok && build >= 22000;
+}
+
+void writeProgId(const QString &progIdName, const QString &friendlyType, int iconResourceId)
+{
+    writeString(classesKey(progIdName), QStringLiteral("."), friendlyType);
+    writeString(classesKey(progIdName), QStringLiteral("FriendlyTypeName"), friendlyType);
+    writeString(classesKey(progIdName), QStringLiteral("AppUserModelID"),
+                AppInfo::appUserModelId());
+    writeString(classesKey(progIdName + QStringLiteral("\\DefaultIcon")),
+                QStringLiteral("."), resourceIconReference(iconResourceId));
+    writeString(classesKey(progIdName + QStringLiteral("\\shell\\open\\command")),
+                QStringLiteral("."), openCommand());
 }
 #endif
 
@@ -211,26 +396,76 @@ bool progIdRegistered(const QString &progId)
 
 QStringList FileAssociations::extensions()
 {
-    static const QStringList cached = [] {
-        QFile file(QStringLiteral(":/associations/file-associations.txt"));
-        if (!file.open(QIODevice::ReadOnly)) {
-            // A build without the resource must not silently claim nothing.
-            qWarning("Lumina: qrc:/associations/file-associations.txt is missing");
-            return QStringList{};
+    return cachedExtensions().all;
+}
+
+QStringList FileAssociations::extensionsForCategories(const QStringList &categories)
+{
+    if (categories.isEmpty())
+        return cachedExtensions().all;
+
+    QStringList selected;
+    for (const QString &raw : categories) {
+        const QString cat = raw.trimmed().toLower();
+        if (cat == QStringLiteral("all"))
+            return cachedExtensions().all;
+        const QStringList *bucket = nullptr;
+        if (cat == QStringLiteral("video"))
+            bucket = &cachedExtensions().video;
+        else if (cat == QStringLiteral("audio"))
+            bucket = &cachedExtensions().audio;
+        else if (cat == QStringLiteral("playlist") || cat == QStringLiteral("playlists"))
+            bucket = &cachedExtensions().playlist;
+        if (!bucket)
+            continue;
+        for (const QString &ext : *bucket) {
+            if (!selected.contains(ext))
+                selected.append(ext);
         }
-        return parseList(file.readAll());
-    }();
-    return cached;
+    }
+    selected.sort();
+    return selected;
 }
 
 QString FileAssociations::progId() { return QString::fromLatin1(kProgId); }
+
+QString FileAssociations::progIdForExtension(const QString &ext)
+{
+    return QString::fromLatin1(groupForExtension(ext).progId);
+}
+
+int FileAssociations::iconResourceIdForExtension(const QString &ext)
+{
+    return groupForExtension(ext).iconResourceId;
+}
+
+QString FileAssociations::friendlyTypeNameForExtension(const QString &ext)
+{
+    return QString::fromLatin1(groupForExtension(ext).friendlyName);
+}
+
+bool FileAssociations::isLuminaProgId(const QString &progId)
+{
+    return progId == QString::fromLatin1(kProgId)
+        || progId.startsWith(QStringLiteral("Lumina."));
+}
+
+QString FileAssociations::stripHkcuPrefix(const QString &key)
+{
+    static const QString prefix = QStringLiteral("HKEY_CURRENT_USER\\");
+    if (key.startsWith(prefix, Qt::CaseInsensitive))
+        return key.mid(prefix.size());
+    return key;
+}
+
 QString FileAssociations::appId() { return QString::fromLatin1(kAppId); }
 QString FileAssociations::friendlyName() { return QStringLiteral("Lumina media player"); }
 QString FileAssociations::defaultIconPath() { return QStringLiteral(":/branding/lumina.png"); }
 
 QUrl FileAssociations::settingsUrl()
 {
-    return QUrl(QStringLiteral("ms-settings:defaultapps"));
+    return QUrl(QStringLiteral("ms-settings:defaultapps?registeredAppUser=%1")
+                    .arg(QString::fromLatin1(kAppId)));
 }
 
 bool FileAssociations::registered()
@@ -252,7 +487,7 @@ int FileAssociations::pendingCount()
     int count = 0;
     for (const auto &ext : extensions()) {
         const QString current = readString(userChoiceKey(ext), QStringLiteral("ProgId"));
-        if (!current.isEmpty() && current != QString::fromLatin1(kProgId))
+        if (!current.isEmpty() && !isLuminaProgId(current))
             ++count;
     }
     return count;
@@ -267,7 +502,7 @@ QStringList FileAssociations::pendingTypes()
 #ifdef Q_OS_WIN
     for (const auto &ext : extensions()) {
         const QString current = readString(userChoiceKey(ext), QStringLiteral("ProgId"));
-        if (!current.isEmpty() && current != QString::fromLatin1(kProgId))
+        if (!current.isEmpty() && !isLuminaProgId(current))
             pending.append(ext);
     }
 #endif
@@ -302,7 +537,7 @@ int FileAssociations::repairDanglingChoices()
 #endif
 }
 
-bool FileAssociations::registerDefaults(QString *error)
+bool FileAssociations::registerDefaults(QString *error, const QStringList &categories)
 {
 #ifdef Q_OS_WIN
     const auto exe = executablePath();
@@ -311,56 +546,57 @@ bool FileAssociations::registerDefaults(QString *error)
             *error = QStringLiteral("Executable not found: %1").arg(exe);
         return false;
     }
-    const auto types = extensions();
+    const auto types = extensionsForCategories(categories);
     if (types.isEmpty()) {
         if (error)
-            *error = QStringLiteral("No file types were compiled into the executable.");
+            *error = QStringLiteral("No file types matched the requested categories.");
         return false;
     }
 
-    const auto progIdName = QString::fromLatin1(kProgId);
-
-    // 1. The ProgID: command line, icon and friendly name for the type.
-    writeString(classesKey(progIdName), QStringLiteral("."), friendlyName());
-    writeString(classesKey(progIdName), QStringLiteral("FriendlyTypeName"), friendlyName());
-    writeString(classesKey(progIdName), QStringLiteral("AppUserModelID"),
-                AppInfo::appUserModelId());
-    writeString(classesKey(progIdName + QStringLiteral("\\DefaultIcon")),
-                QStringLiteral("."), iconReference());
-    writeString(classesKey(progIdName + QStringLiteral("\\shell\\open\\command")),
-                QStringLiteral("."), openCommand());
+    // 1. Register the legacy ProgID plus each per-format ProgID with its own
+    //    embedded Win32 document icon so Explorer displays format-specific icons.
+    writeProgId(QString::fromLatin1(kProgId), friendlyName(), 1);
+    QSet<QString> writtenProgIds;
+    QHash<QString, QString> capabilitiesMap;
+    for (const auto &ext : types) {
+        const FormatGroup group = groupForExtension(ext);
+        const QString pid = QString::fromLatin1(group.progId);
+        if (!writtenProgIds.contains(pid)) {
+            writeProgId(pid, QString::fromLatin1(group.friendlyName), group.iconResourceId);
+            writtenProgIds.insert(pid);
+        }
+        capabilitiesMap.insert(ext, pid);
+    }
 
     // 2. Applications\Lumina.exe with SupportedTypes: this is what the Open
     //    with dialog and the Default apps list enumerate.
     const QString application = QStringLiteral("Applications\\Lumina.exe");
     writeString(classesKey(application), QStringLiteral("."), AppInfo::displayName());
     writeString(classesKey(application + QStringLiteral("\\DefaultIcon")),
-                QStringLiteral("."), iconReference());
+                QStringLiteral("."), appIconReference());
     writeString(classesKey(application + QStringLiteral("\\shell\\open\\command")),
                 QStringLiteral("."), openCommand());
     writeValueSet(classesKey(application + QStringLiteral("\\SupportedTypes")), types, QString());
 
     // 3. RegisteredApplications + Capabilities: the documented pair that puts
-    //    the app on Settings > Apps > Default apps.
+    //    the app on Settings > Apps > Default apps (and enables the Windows 11
+    //    registeredAppUser=Lumina deep-link).
     writeString(QStringLiteral("HKEY_CURRENT_USER\\Software\\RegisteredApplications"),
                 QString::fromLatin1(kAppId),
                 QStringLiteral("Software\\%1\\Capabilities").arg(QString::fromLatin1(kAppId)));
     writeString(capabilitiesKey(), QStringLiteral("ApplicationName"), AppInfo::displayName());
     writeString(capabilitiesKey(), QStringLiteral("ApplicationDescription"), friendlyName());
-    writeString(capabilitiesKey(), QStringLiteral("ApplicationIcon"), iconReference());
-    writeValueSet(capabilitiesKey(QStringLiteral("FileAssociations")), types, progIdName);
+    writeString(capabilitiesKey(), QStringLiteral("ApplicationIcon"), appIconReference());
+    writeValueMap(capabilitiesKey(QStringLiteral("FileAssociations")), capabilitiesMap);
 
     // 4. Claim each extension where Windows still allows it. An existing
     //    per-user choice (UserChoice) is protected by the OS; it is left alone
     //    and reported by pendingTypes().
     for (const auto &ext : types) {
-        writeString(classesKey(ext), QStringLiteral("."), progIdName);
-        writeNone(classesKey(ext + QStringLiteral("\\OpenWithProgids")), progIdName);
-        // Explorer also keeps a per-extension candidate list in FileExts; the
-        // shell reads it before consulting Classes, so writing both makes the
-        // new handler appear in "Open with" immediately rather than after a
-        // sign-out.
-        writeNone(fileExtsKey(ext + QStringLiteral("\\OpenWithProgids")), progIdName);
+        const QString pid = capabilitiesMap.value(ext);
+        writeString(classesKey(ext), QStringLiteral("."), pid);
+        writeNone(classesKey(ext + QStringLiteral("\\OpenWithProgids")), pid);
+        writeNone(fileExtsKey(ext + QStringLiteral("\\OpenWithProgids")), pid);
     }
 
     // 5. App Paths makes `start lumina` and the Run dialog find the app.
@@ -369,18 +605,54 @@ bool FileAssociations::registerDefaults(QString *error)
                 QDir::toNativeSeparators(QFileInfo(exe).path()));
 
     // 6. Clear choices that point at an app which is no longer installed.
-    //    This runs last: the shell holds UserChoice keys open while the
-    //    association writes above are in flight, and a key with a live handle
-    //    cannot be deleted.
     repairDanglingChoices();
 
-    // Tell the shell to re-read associations so the new ProgID appears
-    // immediately instead of after the next sign-in.
+    // Tell the shell to re-read associations so the new ProgIDs and icons
+    // appear immediately instead of after the next sign-in.
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+    return true;
+#else
+    Q_UNUSED(categories);
+    if (error)
+        *error = QStringLiteral("File associations are only implemented on Windows.");
+    return false;
+#endif
+}
+
+bool FileAssociations::registerContextMenu(QString *error)
+{
+#ifdef Q_OS_WIN
+    const auto exe = executablePath();
+    if (!QFileInfo::exists(exe)) {
+        if (error)
+            *error = QStringLiteral("Executable not found: %1").arg(exe);
+        return false;
+    }
+    for (const QString &key : contextMenuKeys()) {
+        writeString(key, QStringLiteral("."), QStringLiteral("Play with Lumina"));
+        writeString(key, QStringLiteral("Icon"), appIconReference());
+        writeString(key + QStringLiteral("\\command"), QStringLiteral("."), openCommand());
+    }
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
     return true;
 #else
     if (error)
-        *error = QStringLiteral("File associations are only implemented on Windows.");
+        *error = QStringLiteral("Explorer context menu is only implemented on Windows.");
+    return false;
+#endif
+}
+
+bool FileAssociations::unregisterContextMenu(QString *error)
+{
+#ifdef Q_OS_WIN
+    Q_UNUSED(error);
+    for (const QString &key : contextMenuKeys())
+        deleteKeyTree(key);
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+    return true;
+#else
+    if (error)
+        *error = QStringLiteral("Explorer context menu is only implemented on Windows.");
     return false;
 #endif
 }
@@ -388,30 +660,39 @@ bool FileAssociations::registerDefaults(QString *error)
 bool FileAssociations::unregisterDefaults(QString *error)
 {
 #ifdef Q_OS_WIN
-    const auto progIdName = QString::fromLatin1(kProgId);
+    Q_UNUSED(error);
+    const QStringList progIds = allKnownProgIds();
     for (const auto &ext : extensions()) {
         const QString key = classesKey(ext);
-        if (readString(key, QStringLiteral(".")) == progIdName)
+        if (isLuminaProgId(readString(key, QStringLiteral("."))))
             clearKey(key);
         QSettings openWith(key + QStringLiteral("\\OpenWithProgids"),
                            QSettings::NativeFormat);
-        openWith.remove(progIdName);
+        for (const QString &pid : progIds)
+            openWith.remove(pid);
         openWith.sync();
+
+        QSettings extOpenWith(fileExtsKey(ext + QStringLiteral("\\OpenWithProgids")),
+                              QSettings::NativeFormat);
+        for (const QString &pid : progIds)
+            extOpenWith.remove(pid);
+        extOpenWith.sync();
     }
     clearKey(classesKey(QStringLiteral("Applications\\Lumina.exe")));
-    clearKey(classesKey(progIdName));
-    clearKey(capabilitiesKey());
+    for (const QString &pid : progIds)
+        deleteKeyTree(classesKey(pid));
+    deleteKeyTree(capabilitiesKey());
 
     QSettings registered(QStringLiteral("HKEY_CURRENT_USER\\Software\\RegisteredApplications"),
                          QSettings::NativeFormat);
     registered.remove(QString::fromLatin1(kAppId));
     registered.sync();
 
-    clearKey(appPathsKey());
+    deleteKeyTree(appPathsKey());
+    unregisterContextMenu();
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
     return true;
 #else
-    Q_UNUSED(error);
     if (error)
         *error = QStringLiteral("File associations are only implemented on Windows.");
     return false;
@@ -421,9 +702,18 @@ bool FileAssociations::unregisterDefaults(QString *error)
 void FileAssociations::openDefaultAppsSettings()
 {
 #ifdef Q_OS_WIN
-    // The documented entry point for "let the user finish this": opens
-    // Settings > Apps > Default apps filtered to this app when the shell
-    // supports it.
+    // On Windows 11 (build 22000+), the official registeredAppUser deep-link
+    // jumps directly to Lumina's Default Apps page with its 1-click "Set default"
+    // button for all registered formats.
+    if (isWindows11OrLater()) {
+        const auto uri = settingsUrl().toString().toStdWString();
+        const HINSTANCE res = ShellExecuteW(nullptr, L"open", uri.c_str(), nullptr, nullptr,
+                                            SW_SHOWNORMAL);
+        if (reinterpret_cast<INT_PTR>(res) > 32)
+            return;
+    }
+
+    // Windows 10 (or deep-link fallback): use the legacy COM UI entry point.
     HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const bool ownsCom = SUCCEEDED(hr);
     if (ownsCom || hr == RPC_E_CHANGED_MODE) {

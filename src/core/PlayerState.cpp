@@ -257,6 +257,27 @@ void PlayerState::openFiles(const QStringList &paths)
         m_controller->command({"loadfile", mediaPath(paths[i]), "append"});
 }
 
+void PlayerState::enqueueFiles(const QStringList &paths)
+{
+    if (paths.isEmpty())
+        return;
+    if (!m_hasMedia) {
+        openFiles(paths);
+        return;
+    }
+    if (!m_controller)
+        return;
+    for (const QString &path : paths) {
+        if (m_prefs && !path.trimmed().isEmpty())
+            m_prefs->addRecentFile(mediaPath(path));
+        m_controller->command({"loadfile", mediaPath(path), "append-play"});
+    }
+    emit osdRequested(QStringLiteral("info"),
+                      paths.size() == 1 ? tr("Added to playlist")
+                                        : tr("Added %1 items to playlist").arg(paths.size()),
+                      -1.0, -1.0);
+}
+
 void PlayerState::seek(double seconds, bool exact)
 {
     if (!m_controller || !std::isfinite(seconds) || m_duration <= 0)
