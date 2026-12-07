@@ -69,6 +69,11 @@ void Preferences::load()
     m_pauseOnOpen = m_settings->value("general/pauseOnOpen", m_pauseOnOpen).toBool();
     m_autoLoadSiblings = m_settings->value("general/autoLoadSiblings", m_autoLoadSiblings).toBool();
     m_afterPlayback = m_settings->value("general/afterPlayback", m_afterPlayback).toString();
+    m_singleInstance = m_settings->value("general/singleInstance", m_singleInstance).toBool();
+    m_singleInstanceAction = m_settings->value("general/singleInstanceAction", m_singleInstanceAction).toString();
+    if (m_singleInstanceAction != QStringLiteral("replace") && m_singleInstanceAction != QStringLiteral("append"))
+        m_singleInstanceAction = QStringLiteral("replace");
+    m_defaultPromptDismissed = m_settings->value("general/defaultPromptDismissed", m_defaultPromptDismissed).toBool();
     m_screenshotFolder = m_settings->value("general/screenshotFolder", m_screenshotFolder).toString();
     m_screenshotFormat = m_settings->value("general/screenshotFormat", m_screenshotFormat).toString();
     m_screenshotIncludeSubtitles = m_settings->value("general/screenshotIncludeSubtitles", m_screenshotIncludeSubtitles).toBool();
@@ -155,6 +160,31 @@ void Preferences::setAfterPlayback(const QString &v)
     m_afterPlayback = v;
     save("general/afterPlayback", v);
     emit afterPlaybackChanged();
+}
+
+void Preferences::setSingleInstance(bool v)
+{
+    if (m_singleInstance == v) return;
+    m_singleInstance = v;
+    save("general/singleInstance", v);
+    emit singleInstanceChanged();
+}
+
+void Preferences::setSingleInstanceAction(const QString &v)
+{
+    const QString cleaned = (v == QStringLiteral("append")) ? QStringLiteral("append") : QStringLiteral("replace");
+    if (m_singleInstanceAction == cleaned) return;
+    m_singleInstanceAction = cleaned;
+    save("general/singleInstanceAction", cleaned);
+    emit singleInstanceActionChanged();
+}
+
+void Preferences::setDefaultPromptDismissed(bool v)
+{
+    if (m_defaultPromptDismissed == v) return;
+    m_defaultPromptDismissed = v;
+    save("general/defaultPromptDismissed", v);
+    emit defaultPromptDismissedChanged();
 }
 
 void Preferences::setScreenshotFolder(const QString &v)
@@ -611,6 +641,9 @@ void Preferences::resetAll()
     setPauseOnOpen(false);
     setAutoLoadSiblings(true);
     setAfterPlayback(QStringLiteral("rewind"));
+    setSingleInstance(true);
+    setSingleInstanceAction(QStringLiteral("replace"));
+    setDefaultPromptDismissed(false);
     setScreenshotFolder(QString());
     setScreenshotFormat(QStringLiteral("png"));
     setScreenshotIncludeSubtitles(true);

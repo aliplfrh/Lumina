@@ -60,6 +60,7 @@ public:
     Q_INVOKABLE void togglePause();
     Q_INVOKABLE void openFile(const QString &path);
     Q_INVOKABLE void openFiles(const QStringList &paths);
+    Q_INVOKABLE void enqueueFiles(const QStringList &paths);
     Q_INVOKABLE void seek(double seconds, bool exact = true);
     Q_INVOKABLE void seekRelative(double seconds);
     Q_INVOKABLE void setVolume(double volume);

@@ -11,7 +11,10 @@ class QTextStream;
 namespace Associations {
 
 QString exePath();
-bool registerForCurrentUser(QTextStream &out, QTextStream &err);
+bool registerForCurrentUser(QTextStream &out, QTextStream &err,
+                            const QStringList &categories = {});
 bool unregisterForCurrentUser(QTextStream &out);
+bool registerContextMenu(QTextStream &out, QTextStream &err);
+bool unregisterContextMenu(QTextStream &out);
 
 } // namespace Associations

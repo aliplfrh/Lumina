@@ -83,6 +83,7 @@ QtObject {
     readonly property color warningStroke: c.warningStroke
 
     // Compatibility aliases used by earlier components.
+    readonly property string fontFamily: Metrics.fontFamily
     readonly property color windowBg: bgWindow
     readonly property color titleBarBg: "#2C2C2E"
     readonly property color titleText: textPrimary

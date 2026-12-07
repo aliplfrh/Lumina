@@ -50,6 +50,14 @@ ApplicationWindow {
     property rect restoredGeometry: Qt.rect(0, 0, 0, 0)
     property bool lockAspect: typeof Prefs !== "undefined" ? Prefs.lockAspect : UiSettings.lockAspect
     readonly property bool previewMode: typeof PreviewMode !== "undefined" && PreviewMode
+    property int assocRefreshTick: 0
+    readonly property bool defaultRegistered: { assocRefreshTick; return typeof FileTypes !== "undefined" && FileTypes.isRegistered() }
+    readonly property int pendingDefaultCount: { assocRefreshTick; return typeof FileTypes !== "undefined" ? FileTypes.pendingExtensionCount() : 0 }
+    readonly property bool showDefaultBanner: !previewMode && !smokeTest
+                                              && typeof FileTypes !== "undefined"
+                                              && !(typeof Prefs !== "undefined" && Prefs.defaultPromptDismissed)
+                                              && (!defaultRegistered || pendingDefaultCount > 0)
+    onActiveChanged: if (active) assocRefreshTick++
     readonly property bool chromeDocked: dockTitleBar && !fullscreen && !pipMode
     readonly property int chromeHeight: chromeDocked ? Metrics.titleBarHeight : 0
     readonly property bool hasVideoSize: Player.videoWidth > 0 && Player.videoHeight > 0
@@ -374,6 +382,9 @@ ApplicationWindow {
         draggingFile: dropArea.containsDrag
         recentFiles: typeof Prefs !== "undefined" ? Prefs.recentFiles : []
         appVersion: typeof AppInfo !== "undefined" ? AppInfo.version : ""
+        showDefaultBanner: window.showDefaultBanner
+        defaultRegistered: window.defaultRegistered
+        pendingDefaultCount: window.pendingDefaultCount
         onOpenFileRequested: fileDialog.open()
         onOpenUrlRequested: openUrlDialog.open()
         onOpenSettingsRequested: window.openSettings()
@@ -385,6 +396,18 @@ ApplicationWindow {
         onClearRecentRequested: {
             if (typeof Prefs !== "undefined")
                 Prefs.clearRecentFiles()
+        }
+        onSetDefaultRequested: {
+            if (typeof FileTypes !== "undefined") {
+                if (!FileTypes.isRegistered())
+                    FileTypes.registerDefaultsNow()
+                FileTypes.openDefaultAppsPage()
+                window.assocRefreshTick++
+            }
+        }
+        onDismissDefaultBannerRequested: {
+            if (typeof Prefs !== "undefined")
+                Prefs.defaultPromptDismissed = true
         }
     }
 

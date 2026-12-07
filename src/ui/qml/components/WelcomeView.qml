@@ -10,6 +10,9 @@ Item {
     property bool draggingFile: false
     property var recentFiles: []
     property string appVersion: ""
+    property bool showDefaultBanner: false
+    property int pendingDefaultCount: 0
+    property bool defaultRegistered: false
 
     signal openFileRequested()
     signal openUrlRequested()
@@ -17,6 +20,8 @@ Item {
     signal openRecentRequested(string path)
     signal removeRecentRequested(string path)
     signal clearRecentRequested()
+    signal setDefaultRequested()
+    signal dismissDefaultBannerRequested()
 
     readonly property bool compact: width < 680
 
@@ -34,8 +39,9 @@ Item {
     Item {
         id: contentFrame
         anchors.centerIn: parent
+        anchors.verticalCenterOffset: defaultBanner.visible ? -26 : 0
         width: Math.min(parent.width - 48, root.compact ? 380 : 780)
-        height: Math.min(parent.height - 48, root.compact ? 420 : 410)
+        height: Math.min(parent.height - (defaultBanner.visible ? 104 : 48), root.compact ? 420 : 410)
 
         RowLayout {
             anchors.fill: parent
@@ -518,6 +524,82 @@ Item {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // Subtle dismissible 1-click default-app banner at the bottom of the welcome screen.
+    Rectangle {
+        id: defaultBanner
+        visible: root.showDefaultBanner
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Metrics.space4
+        width: Math.min(parent.width - 48, root.compact ? 380 : 780)
+        height: 46
+        radius: Metrics.settingsCardRadius
+        color: Qt.rgba(10 / 255, 132 / 255, 255 / 255, 0.11)
+        border.width: Metrics.hairline
+        border.color: Qt.rgba(10 / 255, 132 / 255, 255 / 255, 0.30)
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: Metrics.space3 + 2
+            anchors.rightMargin: Metrics.space2
+            spacing: Metrics.space3
+
+            Rectangle {
+                width: 8
+                height: 8
+                radius: 4
+                color: Theme.accent
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 1
+                Text {
+                    Layout.fillWidth: true
+                    text: root.defaultRegistered && root.pendingDefaultCount > 0
+                          ? qsTr("Make Lumina your default player (%1 format(s) still open in another app)").arg(root.pendingDefaultCount)
+                          : qsTr("Make Lumina your default media player")
+                    color: Theme.textPrimary
+                    font.pixelSize: Metrics.fontSmall
+                    font.weight: Font.Medium
+                    elide: Text.ElideRight
+                }
+                Text {
+                    visible: !root.compact
+                    Layout.fillWidth: true
+                    text: qsTr("Opens Windows Default apps directly on Lumina so you can confirm in one click.")
+                    color: Theme.textSecondary
+                    font.pixelSize: Metrics.fontCaption
+                    elide: Text.ElideRight
+                }
+            }
+
+            PushButton {
+                tone: "accent"
+                text: qsTr("Set as default")
+                onClicked: root.setDefaultRequested()
+            }
+
+            Controls.ToolButton {
+                id: dismissBannerBtn
+                implicitWidth: 26
+                implicitHeight: 26
+                padding: 0
+                display: Controls.AbstractButton.IconOnly
+                icon.source: "qrc:/icons/close.svg"
+                icon.width: 10
+                icon.height: 10
+                icon.color: hovered ? Theme.textPrimary : Theme.textTertiary
+                Accessible.name: qsTr("Dismiss default player prompt")
+                onClicked: root.dismissDefaultBannerRequested()
+                background: Rectangle {
+                    radius: Metrics.radiusControl
+                    color: dismissBannerBtn.hovered ? Theme.bgControlHover : "transparent"
                 }
             }
         }

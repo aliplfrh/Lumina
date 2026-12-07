@@ -22,6 +22,9 @@ class Preferences : public QObject
     Q_PROPERTY(bool pauseOnOpen READ pauseOnOpen WRITE setPauseOnOpen NOTIFY pauseOnOpenChanged)
     Q_PROPERTY(bool autoLoadSiblings READ autoLoadSiblings WRITE setAutoLoadSiblings NOTIFY autoLoadSiblingsChanged)
     Q_PROPERTY(QString afterPlayback READ afterPlayback WRITE setAfterPlayback NOTIFY afterPlaybackChanged)
+    Q_PROPERTY(bool singleInstance READ singleInstance WRITE setSingleInstance NOTIFY singleInstanceChanged)
+    Q_PROPERTY(QString singleInstanceAction READ singleInstanceAction WRITE setSingleInstanceAction NOTIFY singleInstanceActionChanged)
+    Q_PROPERTY(bool defaultPromptDismissed READ defaultPromptDismissed WRITE setDefaultPromptDismissed NOTIFY defaultPromptDismissedChanged)
     Q_PROPERTY(QString screenshotFolder READ screenshotFolder WRITE setScreenshotFolder NOTIFY screenshotFolderChanged)
     Q_PROPERTY(QString screenshotFormat READ screenshotFormat WRITE setScreenshotFormat NOTIFY screenshotFormatChanged)
     Q_PROPERTY(bool screenshotIncludeSubtitles READ screenshotIncludeSubtitles WRITE setScreenshotIncludeSubtitles NOTIFY screenshotIncludeSubtitlesChanged)
@@ -100,6 +103,12 @@ public:
     void setAutoLoadSiblings(bool v);
     QString afterPlayback() const { return m_afterPlayback; }
     void setAfterPlayback(const QString &v);
+    bool singleInstance() const { return m_singleInstance; }
+    void setSingleInstance(bool v);
+    QString singleInstanceAction() const { return m_singleInstanceAction; }
+    void setSingleInstanceAction(const QString &v);
+    bool defaultPromptDismissed() const { return m_defaultPromptDismissed; }
+    void setDefaultPromptDismissed(bool v);
     QString screenshotFolder() const { return m_screenshotFolder; }
     void setScreenshotFolder(const QString &v);
     QString screenshotFormat() const { return m_screenshotFormat; }
@@ -220,6 +229,9 @@ signals:
     void pauseOnOpenChanged();
     void autoLoadSiblingsChanged();
     void afterPlaybackChanged();
+    void singleInstanceChanged();
+    void singleInstanceActionChanged();
+    void defaultPromptDismissedChanged();
     void screenshotFolderChanged();
     void screenshotFormatChanged();
     void screenshotIncludeSubtitlesChanged();
@@ -285,6 +297,9 @@ private:
     bool m_pauseOnOpen = false;
     bool m_autoLoadSiblings = true;
     QString m_afterPlayback = QStringLiteral("rewind");
+    bool m_singleInstance = true;
+    QString m_singleInstanceAction = QStringLiteral("replace");
+    bool m_defaultPromptDismissed = false;
     QString m_screenshotFolder;
     QString m_screenshotFormat = QStringLiteral("png");
     bool m_screenshotIncludeSubtitles = true;

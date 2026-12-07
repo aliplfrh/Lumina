@@ -69,6 +69,12 @@ $lines += '  <qresource prefix="/icons/doc">'
 $lines += Lines (Get-ChildItem 'src\resources\icons\doc' -File -Filter *.png | Sort-Object Name)
 $lines += '  </qresource>'
 
+if (Test-Path 'src\resources\fonts') {
+    $lines += '  <qresource prefix="/fonts">'
+    $lines += Lines (Get-ChildItem 'src\resources\fonts' -File -Filter *.ttf | Sort-Object Name)
+    $lines += '  </qresource>'
+}
+
 if (Test-Path 'tools\preview') {
     $lines += '  <qresource prefix="/preview">'
     $lines += Lines (Get-ChildItem 'tools\preview' -Filter *.qml | Sort-Object Name)

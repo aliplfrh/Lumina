@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Lumina VERSION 0.1.2 LANGUAGES CXX)
+project(Lumina VERSION 0.1.3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -7,7 +7,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 enable_testing()
 
-find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui OpenGL Quick QuickControls2 Test)
+find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Network OpenGL Quick QuickControls2 Test)
 qt_standard_project_setup(REQUIRES 6.7)
 
 set(MPV_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/mpv" CACHE PATH "libmpv SDK")
@@ -20,22 +20,24 @@ set_target_properties(mpv PROPERTIES
 add_library(lumina_spike_core STATIC
     src/core/MpvController.cpp src/core/MpvController.h
     src/core/PlayerState.cpp src/core/PlayerState.h
-    src/core/Preferences.cpp src/core/Preferences.h)
+    src/core/Preferences.cpp src/core/Preferences.h
+    src/core/UpdateChecker.cpp src/core/UpdateChecker.h)
 target_include_directories(lumina_spike_core PUBLIC src)
-target_link_libraries(lumina_spike_core PUBLIC Qt6::Core mpv)
+target_link_libraries(lumina_spike_core PUBLIC Qt6::Core Qt6::Network mpv)
 
 qt_add_executable(lumina-spike
     src/app/main.cpp
     src/app/AppInfo.cpp src/app/AppInfo.h
     src/app/Associations.cpp src/app/Associations.h
     src/app/FileAssociations.cpp src/app/FileAssociations.h
+    src/app/SingleInstance.cpp src/app/SingleInstance.h
     src/app/WindowChrome.cpp src/app/WindowChrome.h
     src/app/ResizeGeometry.h
     src/core/MpvRenderItem.cpp src/core/MpvRenderItem.h
     src/resources/lumina.rc
     src/resources/qml.qrc)
 target_link_libraries(lumina-spike PRIVATE lumina_spike_core
-    Qt6::Gui Qt6::OpenGL Qt6::Quick Qt6::QuickControls2)
+    Qt6::Gui Qt6::Network Qt6::OpenGL Qt6::Quick Qt6::QuickControls2)
 set_target_properties(lumina-spike PROPERTIES OUTPUT_NAME Lumina WIN32_EXECUTABLE TRUE)
 if(WIN32)
     target_link_libraries(lumina-spike PRIVATE dwmapi)
@@ -77,7 +79,19 @@ target_link_libraries(tst_preferences PRIVATE lumina_spike_core Qt6::Test)
 add_test(NAME preferences COMMAND tst_preferences -o -,txt)
 set_tests_properties(preferences PROPERTIES TIMEOUT 30)
 
-foreach(target lumina_spike_core lumina-spike lumina-preview tst_mpvcontroller tst_resizegeometry tst_preferences)
+qt_add_executable(tst_system
+    tests/tst_system.cpp
+    src/app/AppInfo.cpp src/app/AppInfo.h
+    src/app/FileAssociations.cpp src/app/FileAssociations.h
+    src/app/SingleInstance.cpp src/app/SingleInstance.h
+    src/resources/qml.qrc)
+set_target_properties(tst_system PROPERTIES WIN32_EXECUTABLE FALSE)
+target_include_directories(tst_system PRIVATE src)
+target_link_libraries(tst_system PRIVATE lumina_spike_core Qt6::Gui Qt6::Network Qt6::Test)
+add_test(NAME system-features COMMAND tst_system -o -,txt)
+set_tests_properties(system-features PROPERTIES TIMEOUT 30)
+
+foreach(target lumina_spike_core lumina-spike lumina-preview tst_mpvcontroller tst_resizegeometry tst_preferences tst_system)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
     endif()

@@ -1,7 +1,7 @@
 param(
     [switch]$SkipBuild,
     [switch]$SkipTests,
-    [string]$Version = '0.1.2'
+    [string]$Version = '0.1.3'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest

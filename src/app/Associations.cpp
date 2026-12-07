@@ -19,16 +19,20 @@ QString exePath()
     return QCoreApplication::applicationFilePath();
 }
 
-bool registerForCurrentUser(QTextStream &out, QTextStream &err)
+bool registerForCurrentUser(QTextStream &out, QTextStream &err,
+                            const QStringList &categories)
 {
     QString error;
-    if (!FileAssociations::registerDefaults(&error)) {
+    if (!FileAssociations::registerDefaults(&error, categories)) {
         err << error << Qt::endl;
         return false;
     }
+    const int registeredCount = FileAssociations::extensionsForCategories(categories).size();
     const int pending = FileAssociations::pendingCount();
-    out << "Registered Lumina for " << FileAssociations::extensions().size()
-        << " file types" << Qt::endl;
+    out << "Registered Lumina for " << registeredCount << " file types";
+    if (!categories.isEmpty())
+        out << " (" << categories.join(", ") << ")";
+    out << Qt::endl;
     out << "Executable: " << QDir::toNativeSeparators(exePath()) << Qt::endl;
     if (pending > 0) {
         out << pending << " file type(s) still open with another app: "
@@ -47,6 +51,28 @@ bool unregisterForCurrentUser(QTextStream &out)
         return false;
     }
     out << "Unregistered Lumina file associations." << Qt::endl;
+    return true;
+}
+
+bool registerContextMenu(QTextStream &out, QTextStream &err)
+{
+    QString error;
+    if (!FileAssociations::registerContextMenu(&error)) {
+        err << error << Qt::endl;
+        return false;
+    }
+    out << "Registered 'Play with Lumina' Explorer context menu." << Qt::endl;
+    return true;
+}
+
+bool unregisterContextMenu(QTextStream &out)
+{
+    QString error;
+    if (!FileAssociations::unregisterContextMenu(&error)) {
+        out << error << Qt::endl;
+        return false;
+    }
+    out << "Removed 'Play with Lumina' Explorer context menu." << Qt::endl;
     return true;
 }
 

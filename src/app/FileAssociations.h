@@ -11,11 +11,9 @@ class QTextStream;
 
    The playable-extension list lives in src/resources/file-associations.txt and
    is compiled into the executable, so there is exactly one list to maintain.
-   Windows keys the association off the ProgID "Lumina.Media"; the
-   AppUserModelID in AppInfo ties the taskbar entry to it.
-
-   The instance methods are Q_INVOKABLE so the Settings > Default apps pane can
-   show live state and trigger a re-register without a separate helper. */
+   Each format group maps to a per-format ProgID (Lumina.Video.MP4,
+   Lumina.Audio.FLAC, Lumina.Playlist, ...) carrying its own embedded Win32
+   document icon resource, while Lumina.Media is preserved for compatibility. */
 class FileAssociations : public QObject
 {
     Q_OBJECT
@@ -24,19 +22,29 @@ public:
 
     // Every extension Lumina opens, lower case with a leading dot.
     static QStringList extensions();
+    // Filtered by category names: "video", "audio", "playlist" (empty = all).
+    static QStringList extensionsForCategories(const QStringList &categories);
     static QString progId();
+    static QString progIdForExtension(const QString &ext);
+    static int iconResourceIdForExtension(const QString &ext);
+    static QString friendlyTypeNameForExtension(const QString &ext);
+    static bool isLuminaProgId(const QString &progId);
+    static QString stripHkcuPrefix(const QString &key);
     static QString appId();
     static QString friendlyName();
     static QString defaultIconPath();
 
-    // ms-settings:defaultapps
+    // ms-settings:defaultapps?registeredAppUser=Lumina
     static QUrl settingsUrl();
 
     static bool registered();
     static int pendingCount();
     static QStringList pendingTypes();
-    static bool registerDefaults(QString *error = nullptr);
+    static bool registerDefaults(QString *error = nullptr,
+                                 const QStringList &categories = {});
     static bool unregisterDefaults(QString *error = nullptr);
+    static bool registerContextMenu(QString *error = nullptr);
+    static bool unregisterContextMenu(QString *error = nullptr);
     // Removes per-user choices that name an app which no longer exists; those
     // make Windows show the "open with" prompt on every double-click.
     static int repairDanglingChoices();

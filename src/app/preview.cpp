@@ -1,6 +1,7 @@
 #include "core/MpvRenderItem.h"
 #include "core/PlayerState.h"
 #include "core/Preferences.h"
+#include "core/UpdateChecker.h"
 #include "AppInfo.h"
 #include "FileAssociations.h"
 #include "WindowChrome.h"
@@ -28,6 +29,8 @@ int main(int argc, char **argv)
     QGuiApplication app(argc, argv);
     QCoreApplication::setOrganizationName("Lumina");
     QCoreApplication::setApplicationName("Lumina UI preview");
+    QCoreApplication::setApplicationVersion("0.1.3");
+    AppInfo::initUiFont();
     QCommandLineParser parser;
     parser.addHelpOption();
     parser.addOption({"size", "Window size in WxH.", "WxH", "1280x720"});
@@ -82,6 +85,7 @@ int main(int argc, char **argv)
     WindowChrome chrome;
     AppInfo appInfo;
     FileAssociations fileTypes;
+    UpdateChecker updater(QCoreApplication::applicationVersion());
     QQmlApplicationEngine engine;
     qmlRegisterType<MpvRenderItem>("Lumina", 1, 0, "MpvRenderItem");
     engine.rootContext()->setContextProperty("Player", &player);
@@ -89,6 +93,7 @@ int main(int argc, char **argv)
     engine.rootContext()->setContextProperty("Chrome", &chrome);
     engine.rootContext()->setContextProperty("AppInfo", &appInfo);
     engine.rootContext()->setContextProperty("FileTypes", &fileTypes);
+    engine.rootContext()->setContextProperty("Updater", &updater);
     engine.rootContext()->setContextProperty("SmokeTest", false);
     engine.rootContext()->setContextProperty("PreviewMode", true);
     QQmlComponent component(&engine, QUrl(qmlFile));

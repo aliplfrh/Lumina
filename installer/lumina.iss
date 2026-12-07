@@ -3,8 +3,8 @@
 ; Per-user install (no admin prompt): the app, its Qt/mpv runtime and the icon
 ; land in %LOCALAPPDATA%\Programs\Lumina, so anything the user can run can also
 ; update it. File associations are registered by the executable itself
-; (Lumina.exe --register-defaults) so the installer, the app and
-; scripts/register-defaults.ps1 can never disagree about the extension list.
+; (Lumina.exe --register-defaults --categories=...) so the installer, the app
+; and scripts/register-defaults.ps1 can never disagree about the extension list.
 ;
 ; Build: powershell -File scripts\build-installer.ps1
 ; Manual: iscc installer\lumina.iss /DSourceDir=<repo>
@@ -13,7 +13,7 @@
   #define SourceDir ".."
 #endif
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.2"
+  #define MyAppVersion "0.1.3"
 #endif
 
 #define MyAppName "Lumina"
@@ -56,9 +56,13 @@ AllowNoIcons=yes
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "associations"; Description: "Make Lumina my default media player for supported formats (confirm in Windows)"; GroupDescription: "File types"
+Name: "associations"; Description: "Make Lumina my default media player (confirm in Windows)"; GroupDescription: "File types and Explorer integration"
+Name: "associations\video"; Description: "Video formats (MP4, MKV, WebM, AVI, MOV, ...)"; GroupDescription: "File types and Explorer integration"
+Name: "associations\audio"; Description: "Audio formats (MP3, FLAC, M4A, WAV, OGG, ...)"; GroupDescription: "File types and Explorer integration"
+Name: "associations\playlist"; Description: "Playlists (M3U, M3U8, PLS, XSPF)"; GroupDescription: "File types and Explorer integration"
+Name: "contextmenu"; Description: "Add ""Play with Lumina"" to File Explorer right-click menu"; GroupDescription: "File types and Explorer integration"
 Name: "registerstartup"; Description: "Add Lumina to the Start menu"; GroupDescription: "Shortcuts"
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "Shortcuts"; Flags: unchecked
 
 [Files]
 ; Executable and its runtime. The build directory is the output of
@@ -81,17 +85,19 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: r
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-; Registration is done by the app so the extension list cannot drift from the
-; one compiled into the binary.
-Filename: "{app}\{#MyAppExeName}"; Parameters: "--register-defaults"; \
+; Registration is done by the app so the extension list and per-format icons
+; stay in sync with the binary.
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--register-defaults --categories={code:SelectedAssocCategories}"; \
   StatusMsg: "Registering media file types..."; Flags: runhidden waituntilterminated; \
-  Tasks: associations
-; Windows protects existing per-extension UserChoice values. The visible
-; post-install action opens Lumina's Default apps page for the user's approval.
-; Silent installations register Lumina but cannot silently replace those choices.
-Filename: "{app}\{#MyAppExeName}"; Parameters: "--set-defaults"; \
-  Description: "Finish choosing Lumina as default in Windows Settings"; \
-  Flags: postinstall skipifsilent; Tasks: associations
+  Check: HasSelectedAssocCategories
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--register-context-menu"; \
+  StatusMsg: "Adding File Explorer context menu..."; Flags: runhidden waituntilterminated; \
+  Tasks: contextmenu
+; Windows protects existing per-extension UserChoice values. On Windows 11 this
+; deep-links straight to Default apps > Lumina with a one-click "Set default" button.
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--set-defaults --categories={code:SelectedAssocCategories}"; \
+  Description: "Open Windows Default apps to finish setting Lumina as default (one click on Windows 11)"; \
+  Flags: postinstall skipifsilent; Check: HasSelectedAssocCategories
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; \
   Flags: nowait postinstall skipifsilent
 
@@ -103,6 +109,29 @@ Filename: "{app}\{#MyAppExeName}"; Parameters: "--unregister-defaults"; \
 var
   AssocPage: TOutputMsgWizardPage;
 
+function SelectedAssocCategories(Param: String): String;
+var
+  Cats: String;
+begin
+  Cats := '';
+  if WizardIsTaskSelected('associations\video') then
+    Cats := Cats + 'video,';
+  if WizardIsTaskSelected('associations\audio') then
+    Cats := Cats + 'audio,';
+  if WizardIsTaskSelected('associations\playlist') then
+    Cats := Cats + 'playlist,';
+  if (Cats = '') and WizardIsTaskSelected('associations') then
+    Cats := 'video,audio,playlist,';
+  if (Length(Cats) > 0) and (Cats[Length(Cats)] = ',') then
+    Delete(Cats, Length(Cats), 1);
+  Result := Cats;
+end;
+
+function HasSelectedAssocCategories(): Boolean;
+begin
+  Result := SelectedAssocCategories('') <> '';
+end;
+
 function InitializeSetup(): Boolean;
 begin
   Result := True;
@@ -112,15 +141,22 @@ procedure InitializeWizard();
 begin
   AssocPage := CreateOutputMsgPage(wpSelectTasks,
     'Default media player',
-    'Lumina registers the formats it can play',
-    'Select the file-types option to register every supported video, audio ' +
-    'and playlist format. Types without a prior Windows choice open with ' +
-    'Lumina immediately.' + #13#10#13#10 +
-    'Windows protects defaults already assigned to another app. On the final ' +
-    'page, keep "Finish choosing Lumina as default" checked. Windows will ' +
-    'open Default apps > Lumina; click "Set defaults" there to confirm ' +
-    'the remaining supported formats.' + #13#10#13#10 +
+    'One click to finish in Windows Settings',
+    'Lumina registers every format category you selected along with per-format ' +
+    'Explorer icons. File types without a prior Windows default open in Lumina ' +
+    'immediately.' + #13#10#13#10 +
+    'For formats already assigned to another app, Windows requires your ' +
+    'confirmation. On the final page, keep "Open Windows Default apps" checked. ' +
+    'On Windows 11 this jumps straight to Lumina''s Default apps page — click ' +
+    '"Set default" at the top once to confirm all selected types.' + #13#10#13#10 +
     'No administrator rights are needed: everything is stored for your user only.');
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := False;
+  if (AssocPage <> nil) and (PageID = AssocPage.ID) then
+    Result := not HasSelectedAssocCategories();
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -140,6 +176,6 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
   begin
-    { The uninstaller's [UninstallRun] already removed the per-user keys. }
+    { The uninstaller's [UninstallRun] already removed per-user keys and context menus. }
   end;
 end;
