@@ -12,11 +12,9 @@ Controls.Popup {
     padding: Metrics.space2
     implicitWidth: Math.min(420, row.implicitWidth + Metrics.space6)
     implicitHeight: Metrics.hitLarge
-    y: 0
 
     enter: Transition {
         NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Metrics.toastInMs }
-        NumberAnimation { property: "y"; from: Metrics.space2; to: 0; duration: Metrics.toastInMs }
     }
     exit: Transition {
         NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Metrics.toastOutMs }

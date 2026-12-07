@@ -19,14 +19,18 @@ private slots:
 
         {
             Preferences p(nullptr, ini, false);
-            p.setResumeBehavior(QStringLiteral("never"));
+            QCOMPARE(p.resumeBehavior(), QStringLiteral("never"));
+            QCOMPARE(p.afterPlayback(), QStringLiteral("rewind"));
+            QCOMPARE(p.autoHideSeconds(), 1.5);
+
+            p.setResumeBehavior(QStringLiteral("always"));
             p.setPauseOnOpen(true);
             p.setAutoLoadSiblings(false);
             p.setAfterPlayback(QStringLiteral("loop"));
             p.setScreenshotFormat(QStringLiteral("webp"));
             p.setScreenshotIncludeSubtitles(false);
             p.setOscPosition(QStringLiteral("top"));
-            p.setAutoHideSeconds(7);
+            p.setAutoHideSeconds(0.5);
             p.setShowRemaining(true);
             p.setHwdec(QStringLiteral("d3d11va"));
             p.setMaxVolume(150);
@@ -40,17 +44,20 @@ private slots:
             p.setScrollAction(QStringLiteral("seek"));
             p.setMpvLogLevel(QStringLiteral("info"));
             p.setExtraMpvOptions(QStringLiteral("dither-depth=auto"));
+            p.addRecentFile(QStringLiteral("C:/Videos/alpha.mp4"));
+            p.addRecentFile(QStringLiteral("C:/Videos/beta.mkv"));
+            p.addRecentFile(QStringLiteral("C:/Videos/alpha.mp4"));
         }
 
         Preferences reloaded(nullptr, ini, false);
-        QCOMPARE(reloaded.resumeBehavior(), QStringLiteral("never"));
+        QCOMPARE(reloaded.resumeBehavior(), QStringLiteral("always"));
         QCOMPARE(reloaded.pauseOnOpen(), true);
         QCOMPARE(reloaded.autoLoadSiblings(), false);
         QCOMPARE(reloaded.afterPlayback(), QStringLiteral("loop"));
         QCOMPARE(reloaded.screenshotFormat(), QStringLiteral("webp"));
         QCOMPARE(reloaded.screenshotIncludeSubtitles(), false);
         QCOMPARE(reloaded.oscPosition(), QStringLiteral("top"));
-        QCOMPARE(reloaded.autoHideSeconds(), 7);
+        QCOMPARE(reloaded.autoHideSeconds(), 0.5);
         QCOMPARE(reloaded.showRemaining(), true);
         QCOMPARE(reloaded.hwdec(), QStringLiteral("d3d11va"));
         QCOMPARE(reloaded.maxVolume(), 150);
@@ -64,9 +71,18 @@ private slots:
         QCOMPARE(reloaded.scrollAction(), QStringLiteral("seek"));
         QCOMPARE(reloaded.mpvLogLevel(), QStringLiteral("info"));
         QCOMPARE(reloaded.extraMpvOptions(), QStringLiteral("dither-depth=auto"));
+        QCOMPARE(reloaded.recentFiles().size(), 2);
+        QCOMPARE(reloaded.recentFiles().first().toMap().value("title").toString(), QStringLiteral("alpha.mp4"));
+
+        reloaded.removeRecentFile(QStringLiteral("C:/Videos/alpha.mp4"));
+        QCOMPARE(reloaded.recentFiles().size(), 1);
+        QCOMPARE(reloaded.recentFiles().first().toMap().value("title").toString(), QStringLiteral("beta.mkv"));
 
         reloaded.resetAll();
-        QCOMPARE(reloaded.resumeBehavior(), QStringLiteral("always"));
+        QCOMPARE(reloaded.resumeBehavior(), QStringLiteral("never"));
+        QCOMPARE(reloaded.afterPlayback(), QStringLiteral("rewind"));
+        QCOMPARE(reloaded.autoHideSeconds(), 1.5);
+        QCOMPARE(reloaded.recentFiles().size(), 0);
         QCOMPARE(reloaded.hwdec(), QStringLiteral("auto-safe"));
         QCOMPARE(reloaded.maxVolume(), 130);
         QCOMPARE(reloaded.subtitleSize(), 42);
@@ -77,9 +93,9 @@ private slots:
     {
         Preferences p(nullptr, QString(), true);
         p.setAutoHideSeconds(99);
-        QCOMPARE(p.autoHideSeconds(), 10);
+        QCOMPARE(p.autoHideSeconds(), 10.0);
         p.setAutoHideSeconds(0);
-        QCOMPARE(p.autoHideSeconds(), 1);
+        QCOMPARE(p.autoHideSeconds(), 0.5);
         p.setMaxVolume(500);
         QCOMPARE(p.maxVolume(), 200);
         p.setMaxVolume(50);
@@ -102,6 +118,8 @@ private slots:
         };
 
         QCOMPARE(asText(QStringLiteral("hwdec")), QStringLiteral("auto-safe"));
+        QCOMPARE(mpv.property(QStringLiteral("resume-playback")).toBool(), false);
+        QCOMPARE(mpv.property(QStringLiteral("save-position-on-quit")).toBool(), false);
         QCOMPARE(mpv.property(QStringLiteral("sub-font-size")).toInt(), 42);
         QCOMPARE(mpv.property(QStringLiteral("sub-pos")).toInt(), 95);
         QCOMPARE(mpv.property(QStringLiteral("volume-max")).toInt(), 130);

@@ -117,18 +117,18 @@ QtObject {
     readonly property int thumbnailWidth: 160
 
     // Motion, milliseconds.
-    readonly property int fadeInMs: 150
-    readonly property int fadeOutMs: 300
+    readonly property int fadeInMs: 140
+    readonly property int fadeOutMs: 180
     readonly property int sidebarMs: 220
     readonly property int crossFadeMs: 120
     readonly property int hoverMs: 80
     readonly property int pressMs: 80
-    readonly property int toastInMs: 100
-    readonly property int toastHoldMs: 1200
-    readonly property int toastOutMs: 250
+    readonly property int toastInMs: 110
+    readonly property int toastHoldMs: 1000
+    readonly property int toastOutMs: 220
     readonly property int windowResizeMs: 180
-    readonly property int autoHideMs: 2500
-    readonly property int autoHideMinMs: 1000
+    readonly property int autoHideMs: 1500
+    readonly property int autoHideMinMs: 500
     readonly property int autoHideMaxMs: 10000
     readonly property int doubleClickMs: 220
     readonly property int longPressMs: 500

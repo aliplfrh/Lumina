@@ -24,6 +24,19 @@ PlayerState::PlayerState(MpvController &controller, QObject *parent)
             if (name == "pause" && m_paused != value.toBool()) {
                 m_paused = value.toBool();
                 emit pausedChanged();
+            } else if (name == "eof-reached") {
+                const bool eof = value.toBool();
+                if (m_eofReached != eof) {
+                    m_eofReached = eof;
+                    if (eof && m_hasMedia && (!m_prefs || m_prefs->afterPlayback() == QStringLiteral("rewind"))) {
+                        m_controller->command({"set", "pause", "yes"});
+                        m_controller->command({"seek", "0", "absolute+exact"});
+                        if (m_position != 0.0) {
+                            m_position = 0.0;
+                            emit positionChanged();
+                        }
+                    }
+                }
             } else if (name == "time-pos" && value.isValid() && m_position != value.toDouble()) {
                 m_position = value.toDouble();
                 emit positionChanged();
@@ -193,8 +206,14 @@ double PlayerState::videoAspect() const
 
 void PlayerState::togglePause()
 {
-    if (m_controller)
+    if (!m_controller)
+        return;
+    if (m_eofReached && m_paused) {
+        m_controller->command({"seek", "0", "absolute+exact"});
+        m_controller->command({"set", "pause", "no"});
+    } else {
         m_controller->command({"cycle", "pause"});
+    }
 }
 
 void PlayerState::setPreferences(Preferences *prefs)
@@ -215,7 +234,10 @@ void PlayerState::setPreferences(Preferences *prefs)
 void PlayerState::openFile(const QString &path)
 {
     m_error.clear();
+    m_eofReached = false;
     emit errorChanged();
+    if (m_prefs && !path.trimmed().isEmpty())
+        m_prefs->addRecentFile(mediaPath(path));
     if (m_controller) {
         if (m_prefs)
             m_controller->setProperty(QStringLiteral("pause"),
@@ -249,7 +271,11 @@ void PlayerState::seekRelative(double seconds)
     if (std::isfinite(seconds) && m_hasMedia) {
         if (m_controller)
             m_controller->command({"seek", QString::number(seconds), "relative+exact"});
-        emit toastRequested(formatTime(std::clamp(m_position + seconds, 0.0, m_duration)));
+        const double target = std::clamp(m_position + seconds, 0.0, m_duration);
+        const QString formatted = formatTime(target);
+        emit osdRequested(seconds >= 0 ? QStringLiteral("seek-forward") : QStringLiteral("seek-back"),
+                          formatted, target, m_duration);
+        emit toastRequested(formatted);
     }
 }
 
@@ -263,14 +289,19 @@ void PlayerState::setVolume(double volume)
         m_controller->command({"set", "volume", QString::number(bounded)});
     if (m_prefs)
         m_prefs->setLastVolume(qRound(bounded));
+    emit osdRequested(QStringLiteral("volume"), tr("%1%").arg(qRound(bounded)), bounded, maxVol);
     emit toastRequested(tr("Volume %1%").arg(qRound(bounded)));
 }
 
 void PlayerState::toggleMute()
 {
+    const bool willMute = !m_muted;
     if (m_controller)
         m_controller->command({"cycle", "mute"});
-    emit toastRequested(m_muted ? tr("Sound on") : tr("Muted"));
+    const double maxVol = m_prefs ? static_cast<double>(m_prefs->maxVolume()) : 100.0;
+    const QString msg = willMute ? tr("Muted") : tr("%1%").arg(qRound(m_volume));
+    emit osdRequested(QStringLiteral("mute"), msg, willMute ? 0.0 : m_volume, maxVol);
+    emit toastRequested(willMute ? tr("Muted") : tr("Sound on"));
 }
 
 void PlayerState::setSpeed(double speed)
@@ -280,6 +311,7 @@ void PlayerState::setSpeed(double speed)
     const auto bounded = std::clamp(speed, 0.25, 4.0);
     if (m_controller)
         m_controller->command({"set", "speed", QString::number(bounded)});
+    emit osdRequested(QStringLiteral("speed"), tr("%1×").arg(bounded), bounded, 4.0);
     emit toastRequested(tr("Speed %1×").arg(bounded));
 }
 
@@ -308,7 +340,9 @@ void PlayerState::selectTrack(const QString &type, int id)
     if (m_controller)
         m_controller->command({"set", type == "audio" ? "aid" : "sid",
                                id < 0 ? "no" : QString::number(id)});
-    emit toastRequested(type == "audio" ? tr("Audio track changed") : tr("Subtitle track changed"));
+    const QString msg = type == "audio" ? tr("Audio track changed") : tr("Subtitle track changed");
+    emit osdRequested(QStringLiteral("info"), msg, -1.0, -1.0);
+    emit toastRequested(msg);
 }
 
 void PlayerState::addSubtitle(const QString &path)
@@ -330,6 +364,7 @@ void PlayerState::screenshot()
     const bool includeSubs = !m_prefs || m_prefs->screenshotIncludeSubtitles();
     m_controller->command({QStringLiteral("screenshot"),
                            includeSubs ? QStringLiteral("subtitles") : QStringLiteral("video")});
+    emit osdRequested(QStringLiteral("screenshot"), tr("Screenshot saved"), -1.0, -1.0);
     emit toastRequested(tr("Screenshot saved"));
 }
 
@@ -342,6 +377,7 @@ void PlayerState::clearWatchLater()
         for (const QFileInfo &entry : dir.entryInfoList(QDir::Files | QDir::NoDotAndDotDot))
             QFile::remove(entry.absoluteFilePath());
     }
+    emit osdRequested(QStringLiteral("info"), tr("Saved playback positions cleared"), -1.0, -1.0);
     emit toastRequested(tr("Saved playback positions cleared"));
 }
 

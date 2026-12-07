@@ -139,6 +139,32 @@ private slots:
         QCOMPARE(PlayerState::formatTime(-10), QString("00:00"));
         QCOMPARE(PlayerState::formatTime(std::numeric_limits<double>::infinity()), QString("00:00"));
     }
+
+    void rewindsToStartOnEndOfFile()
+    {
+        MpvController player(true);
+        PlayerState state(player);
+        QSignalSpy loaded(&player, &MpvController::fileLoaded);
+        state.openFile(QStringLiteral(LUMINA_TEST_CLIP));
+        QTRY_COMPARE_WITH_TIMEOUT(loaded.count(), 1, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(state.duration() >= 4.9, 3000);
+
+        // Jump right before the end so playback reaches EOF quickly.
+        state.seek(state.duration() - 0.15, true);
+        QTRY_VERIFY_WITH_TIMEOUT(state.paused() && state.position() < 0.25, 5000);
+    }
+
+    void emitsStructuredOsdOnVolumeChange()
+    {
+        MpvController player(true);
+        PlayerState state(player);
+        QSignalSpy osd(&state, &PlayerState::osdRequested);
+        state.setVolume(49);
+        QCOMPARE(osd.count(), 1);
+        QCOMPARE(osd.first().at(0).toString(), QStringLiteral("volume"));
+        QCOMPARE(osd.first().at(1).toString(), QStringLiteral("49%"));
+        QCOMPARE(osd.first().at(2).toDouble(), 49.0);
+    }
 };
 
 QTEST_GUILESS_MAIN(MpvControllerTest)

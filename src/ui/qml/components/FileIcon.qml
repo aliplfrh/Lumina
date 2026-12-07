@@ -28,10 +28,12 @@ Item {
     width: iconSize
     height: iconSize
 
+    readonly property int assetSize: iconSize <= 16 ? 16 : 32
+
     Image {
         anchors.fill: parent
-        source: "qrc:/icons/doc/" + icon.iconName + "-" + iconSize + ".png"
-        sourceSize: Qt.size(iconSize, iconSize)
+        source: "qrc:/icons/doc/" + icon.iconName + "-" + icon.assetSize + "x" + icon.assetSize + ".png"
+        sourceSize: Qt.size(icon.assetSize, icon.assetSize)
         fillMode: Image.PreserveAspectFit
         smooth: true
     }

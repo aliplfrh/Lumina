@@ -72,6 +72,7 @@ MpvController::MpvController(bool headless, QObject *parent)
     check(mpv_initialize(m_handle.get()), "mpv_initialize");
     check(mpv_request_log_messages(m_handle.get(), "warn"), "mpv_request_log_messages");
     observe("pause", MPV_FORMAT_FLAG);
+    observe("eof-reached", MPV_FORMAT_FLAG);
     observe("time-pos", MPV_FORMAT_DOUBLE);
     observe("duration", MPV_FORMAT_DOUBLE);
     observe("media-title", MPV_FORMAT_STRING);

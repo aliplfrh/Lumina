@@ -42,7 +42,7 @@ int main(int argc, char **argv)
     QGuiApplication app(argc, argv);
     QCoreApplication::setOrganizationName("Lumina");
     QCoreApplication::setApplicationName("Lumina");
-    QCoreApplication::setApplicationVersion("0.1.1");
+    QCoreApplication::setApplicationVersion("0.1.2");
     QGuiApplication::setApplicationDisplayName(AppInfo::displayName());
     QGuiApplication::setWindowIcon(QIcon(":/branding/lumina.png"));
     QCommandLineParser parser;

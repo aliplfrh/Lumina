@@ -12,7 +12,7 @@ Controls.Popup {
     height: credentials.visible ? 260 : 200
     modal: true
     closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
-    padding: 0
+    padding: Metrics.space4
     anchors.centerIn: parent
 
     contentItem: ColumnLayout {
