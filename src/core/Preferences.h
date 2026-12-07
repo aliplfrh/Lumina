@@ -2,6 +2,8 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
+#include <QVariantList>
 
 class QSettings;
 class MpvController;
@@ -30,10 +32,13 @@ class Preferences : public QObject
     Q_PROPERTY(bool lockAspect READ lockAspect WRITE setLockAspect NOTIFY lockAspectChanged)
     Q_PROPERTY(bool stayOnTop READ stayOnTop WRITE setStayOnTop NOTIFY stayOnTopChanged)
     Q_PROPERTY(QString oscPosition READ oscPosition WRITE setOscPosition NOTIFY oscPositionChanged)
-    Q_PROPERTY(int autoHideSeconds READ autoHideSeconds WRITE setAutoHideSeconds NOTIFY autoHideSecondsChanged)
+    Q_PROPERTY(double autoHideSeconds READ autoHideSeconds WRITE setAutoHideSeconds NOTIFY autoHideSecondsChanged)
     Q_PROPERTY(bool showRemaining READ showRemaining WRITE setShowRemaining NOTIFY showRemainingChanged)
     Q_PROPERTY(bool blurBackground READ blurBackground WRITE setBlurBackground NOTIFY blurBackgroundChanged)
     Q_PROPERTY(bool reduceEffects READ reduceEffects WRITE setReduceEffects NOTIFY reduceEffectsChanged)
+
+    // History
+    Q_PROPERTY(QVariantList recentFiles READ recentFiles NOTIFY recentFilesChanged)
 
     // Video
     Q_PROPERTY(QString hwdec READ hwdec WRITE setHwdec NOTIFY hwdecChanged)
@@ -113,8 +118,8 @@ public:
     void setStayOnTop(bool v);
     QString oscPosition() const { return m_oscPosition; }
     void setOscPosition(const QString &v);
-    int autoHideSeconds() const { return m_autoHideSeconds; }
-    void setAutoHideSeconds(int v);
+    double autoHideSeconds() const { return m_autoHideSeconds; }
+    void setAutoHideSeconds(double v);
     bool showRemaining() const { return m_showRemaining; }
     void setShowRemaining(bool v);
     bool blurBackground() const { return m_blurBackground; }
@@ -196,6 +201,11 @@ public:
     QString extraMpvOptions() const { return m_extraMpvOptions; }
     void setExtraMpvOptions(const QString &v);
 
+    QVariantList recentFiles() const;
+    Q_INVOKABLE void addRecentFile(const QString &path);
+    Q_INVOKABLE void removeRecentFile(const QString &path);
+    Q_INVOKABLE void clearRecentFiles();
+
     Q_INVOKABLE void resetAll();
     Q_INVOKABLE QString watchLaterDir() const;
     Q_INVOKABLE QString defaultScreenshotFolder() const;
@@ -260,6 +270,7 @@ signals:
 
     void mpvLogLevelChanged();
     void extraMpvOptionsChanged();
+    void recentFilesChanged();
 
 private:
     void load();
@@ -270,10 +281,10 @@ private:
     QString m_watchLaterDir;
 
     // General
-    QString m_resumeBehavior = QStringLiteral("always");
+    QString m_resumeBehavior = QStringLiteral("never");
     bool m_pauseOnOpen = false;
     bool m_autoLoadSiblings = true;
-    QString m_afterPlayback = QStringLiteral("keep");
+    QString m_afterPlayback = QStringLiteral("rewind");
     QString m_screenshotFolder;
     QString m_screenshotFormat = QStringLiteral("png");
     bool m_screenshotIncludeSubtitles = true;
@@ -284,7 +295,7 @@ private:
     bool m_lockAspect = true;
     bool m_stayOnTop = false;
     QString m_oscPosition = QStringLiteral("bottom");
-    int m_autoHideSeconds = 3;
+    double m_autoHideSeconds = 1.5;
     bool m_showRemaining = false;
     bool m_blurBackground = true;
     bool m_reduceEffects = false;
@@ -331,4 +342,7 @@ private:
     // Advanced
     QString m_mpvLogLevel = QStringLiteral("warn");
     QString m_extraMpvOptions;
+
+    // History
+    QStringList m_recentPaths;
 };

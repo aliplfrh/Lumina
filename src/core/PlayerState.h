@@ -91,12 +91,14 @@ signals:
     void tracksChanged();
     void videoSizeChanged();
     void toastRequested(const QString &text);
+    void osdRequested(const QString &kind, const QString &text, double value, double maxValue);
     void quitAfterPlaybackRequested();
 
 private:
     MpvController *m_controller = nullptr;
     Preferences *m_prefs = nullptr;
     bool m_paused = false;
+    bool m_eofReached = false;
     double m_position = 0.0;
     double m_duration = 0.0;
     QString m_title;

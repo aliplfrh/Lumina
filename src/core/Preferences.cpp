@@ -3,9 +3,11 @@
 #include "MpvController.h"
 
 #include <QDir>
+#include <QFileInfo>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QUrl>
+#include <QVariantMap>
 #include <algorithm>
 #include <cmath>
 
@@ -76,7 +78,7 @@ void Preferences::load()
     m_lockAspect = m_settings->value("interface/lockAspect", m_lockAspect).toBool();
     m_stayOnTop = m_settings->value("interface/stayOnTop", m_stayOnTop).toBool();
     m_oscPosition = m_settings->value("interface/oscPosition", m_oscPosition).toString();
-    m_autoHideSeconds = std::clamp(m_settings->value("interface/autoHideSeconds", m_autoHideSeconds).toInt(), 1, 10);
+    m_autoHideSeconds = std::clamp(m_settings->value("interface/autoHideSeconds", m_autoHideSeconds).toDouble(), 0.5, 10.0);
     m_showRemaining = m_settings->value("interface/showRemaining", m_showRemaining).toBool();
     m_blurBackground = m_settings->value("interface/blurBackground", m_blurBackground).toBool();
     m_reduceEffects = m_settings->value("interface/reduceEffects", m_reduceEffects).toBool();
@@ -117,6 +119,8 @@ void Preferences::load()
 
     m_mpvLogLevel = m_settings->value("advanced/mpvLogLevel", m_mpvLogLevel).toString();
     m_extraMpvOptions = m_settings->value("advanced/extraMpvOptions", m_extraMpvOptions).toString();
+
+    m_recentPaths = m_settings->value("history/recentFiles").toStringList();
 }
 
 // --- General ---
@@ -220,10 +224,10 @@ void Preferences::setOscPosition(const QString &v)
     emit oscPositionChanged();
 }
 
-void Preferences::setAutoHideSeconds(int v)
+void Preferences::setAutoHideSeconds(double v)
 {
-    v = std::clamp(v, 1, 10);
-    if (m_autoHideSeconds == v) return;
+    v = std::clamp(std::round(v * 10.0) / 10.0, 0.5, 10.0);
+    if (std::abs(m_autoHideSeconds - v) < 1e-6) return;
     m_autoHideSeconds = v;
     save("interface/autoHideSeconds", v);
     emit autoHideSecondsChanged();
@@ -526,6 +530,63 @@ void Preferences::setExtraMpvOptions(const QString &v)
     emit extraMpvOptionsChanged();
 }
 
+// --- History ---
+
+QVariantList Preferences::recentFiles() const
+{
+    QVariantList result;
+    result.reserve(m_recentPaths.size());
+    for (const QString &path : m_recentPaths) {
+        const QUrl url(path);
+        const bool isUrl = url.isValid() && !url.scheme().isEmpty() && !url.isLocalFile()
+                           && path.contains(QStringLiteral("://"));
+        QVariantMap item;
+        item.insert(QStringLiteral("path"), path);
+        item.insert(QStringLiteral("isUrl"), isUrl);
+        if (isUrl) {
+            const QString name = url.fileName();
+            item.insert(QStringLiteral("title"), name.isEmpty() ? path : name);
+            item.insert(QStringLiteral("folder"), url.host());
+        } else {
+            const QFileInfo info(path);
+            item.insert(QStringLiteral("title"), info.fileName().isEmpty() ? path : info.fileName());
+            item.insert(QStringLiteral("folder"), QDir::toNativeSeparators(info.dir().path()));
+        }
+        result.append(item);
+    }
+    return result;
+}
+
+void Preferences::addRecentFile(const QString &path)
+{
+    const QString cleaned = cleanFolderPath(path).trimmed();
+    if (cleaned.isEmpty())
+        return;
+    m_recentPaths.removeAll(cleaned);
+    m_recentPaths.prepend(cleaned);
+    while (m_recentPaths.size() > 12)
+        m_recentPaths.removeLast();
+    save("history/recentFiles", m_recentPaths);
+    emit recentFilesChanged();
+}
+
+void Preferences::removeRecentFile(const QString &path)
+{
+    if (m_recentPaths.removeAll(path) == 0)
+        return;
+    save("history/recentFiles", m_recentPaths);
+    emit recentFilesChanged();
+}
+
+void Preferences::clearRecentFiles()
+{
+    if (m_recentPaths.isEmpty())
+        return;
+    m_recentPaths.clear();
+    save("history/recentFiles", m_recentPaths);
+    emit recentFilesChanged();
+}
+
 // --- Helpers & Reset ---
 
 QString Preferences::watchLaterDir() const
@@ -546,10 +607,10 @@ void Preferences::resetAll()
         m_settings->sync();
     }
 
-    setResumeBehavior(QStringLiteral("always"));
+    setResumeBehavior(QStringLiteral("never"));
     setPauseOnOpen(false);
     setAutoLoadSiblings(true);
-    setAfterPlayback(QStringLiteral("keep"));
+    setAfterPlayback(QStringLiteral("rewind"));
     setScreenshotFolder(QString());
     setScreenshotFormat(QStringLiteral("png"));
     setScreenshotIncludeSubtitles(true);
@@ -559,7 +620,7 @@ void Preferences::resetAll()
     setLockAspect(true);
     setStayOnTop(false);
     setOscPosition(QStringLiteral("bottom"));
-    setAutoHideSeconds(3);
+    setAutoHideSeconds(1.5);
     setShowRemaining(false);
     setBlurBackground(true);
     setReduceEffects(false);
@@ -600,6 +661,7 @@ void Preferences::resetAll()
 
     setMpvLogLevel(QStringLiteral("warn"));
     setExtraMpvOptions(QString());
+    clearRecentFiles();
 }
 
 void Preferences::applyExtraOptions(MpvController *mpv) const

@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import Lumina 1.0
 import "osc"
 import "components"
+import "dialogs"
 import "panels"
 import "windows"
 
@@ -40,7 +41,11 @@ ApplicationWindow {
     property bool reduceEffects: typeof Prefs !== "undefined" ? Prefs.reduceEffects : false
     property bool dockOSC: false
     property string oscPosition: typeof Prefs !== "undefined" ? Prefs.oscPosition : "bottom"
+    property string osdKind: "info"
     property string osdText: ""
+    property real osdValue: -1
+    property real osdMaxValue: 100
+    property bool osdActive: false
     property rect savedGeometry: Qt.rect(0, 0, 960, 600)
     property rect restoredGeometry: Qt.rect(0, 0, 0, 0)
     property bool lockAspect: typeof Prefs !== "undefined" ? Prefs.lockAspect : UiSettings.lockAspect
@@ -58,7 +63,7 @@ ApplicationWindow {
     readonly property bool fullscreen: visibility === Window.FullScreen
     readonly property bool menuOpen: tracksMenu.opened || settingsMenu.opened
                                     || window.rightPanelOpen || window.leftPanelOpen || fileDialog.visible
-                                    || subtitleDialog.visible || contextMenu.opened
+                                    || subtitleDialog.visible || openUrlDialog.opened || contextMenu.opened
     readonly property bool controlsShown: SmokeTest || keepControls || controlsAwake
                                           || Player.paused || !Player.hasMedia
                                           || menuOpen || osc.hovered || osc.interacting
@@ -279,16 +284,21 @@ ApplicationWindow {
     }
     onStayOnTopChanged: Chrome.setAlwaysOnTop(pipMode || stayOnTop)
 
-    Timer { id: autoHide; interval: typeof Prefs !== "undefined" ? Prefs.autoHideSeconds * 1000 : Metrics.autoHideMs; onTriggered: window.controlsAwake = false }
-    Timer { id: toastTimer; interval: Metrics.toastHoldMs; onTriggered: window.toastText = "" }
-    Timer { id: osdTimer; interval: Metrics.toastHoldMs; onTriggered: window.osdText = "" }
+    Timer {
+        id: autoHide
+        interval: Math.round((typeof Prefs !== "undefined" ? Prefs.autoHideSeconds : 1.5) * 1000)
+        onTriggered: window.controlsAwake = false
+    }
+    Timer { id: osdTimer; interval: Metrics.toastHoldMs; onTriggered: window.osdActive = false }
     Timer { id: clickTimer; interval: 220; onTriggered: Player.togglePause() }
     Connections {
         target: Player
-        function onToastRequested(text) {
-            window.toastText = text
+        function onOsdRequested(kind, text, value, maxValue) {
+            window.osdKind = kind
             window.osdText = text
-            toastTimer.restart()
+            window.osdValue = value
+            window.osdMaxValue = maxValue
+            window.osdActive = true
             osdTimer.restart()
         }
     }
@@ -302,6 +312,7 @@ ApplicationWindow {
     }
     MouseArea {
         anchors.fill: video
+        visible: Player.hasMedia
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: function(mouse) {
             if (mouse.button === Qt.RightButton) contextMenu.popup()
@@ -309,7 +320,7 @@ ApplicationWindow {
             else if (Player.hasMedia) {
                 if (typeof Prefs === "undefined" || Prefs.clickToPause)
                     clickTimer.restart()
-            } else fileDialog.open()
+            }
         }
         onDoubleClicked: function(mouse) {
             if (mouse.button === Qt.LeftButton) {
@@ -332,10 +343,18 @@ ApplicationWindow {
         }
     }
     HoverHandler {
-        onPointChanged: window.revealControls()
+        id: windowHover
+        onPointChanged: if (Player.hasMedia) window.revealControls()
+        onHoveredChanged: {
+            if (!hovered && Player.hasMedia && !Player.paused && !osc.interacting) {
+                autoHide.stop()
+                window.controlsAwake = false
+            }
+        }
         cursorShape: window.fullscreen && !window.controlsShown ? Qt.BlankCursor : Qt.ArrowCursor
     }
     DropArea {
+        id: dropArea
         anchors.fill: parent
         onDropped: function(drop) {
             if (drop.hasUrls && window.renderReady) {
@@ -345,60 +364,27 @@ ApplicationWindow {
         }
     }
 
-    Column {
-        anchors.centerIn: video
-        spacing: 12
+    WelcomeView {
+        anchors.top: titleBar.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
         visible: !Player.hasMedia
-        Rectangle {
-            width: 58
-            height: 58
-            radius: 29
-            color: "#161618"
-            border.color: "#353538"
-            anchors.horizontalCenter: parent.horizontalCenter
-            Image {
-                anchors.centerIn: parent
-                anchors.horizontalCenterOffset: 2
-                width: 24
-                height: 24
-                opacity: 0.72
-                source: "qrc:/icons/play.svg"
-                sourceSize: Qt.size(48, 48)
-            }
+        renderReady: window.renderReady
+        draggingFile: dropArea.containsDrag
+        recentFiles: typeof Prefs !== "undefined" ? Prefs.recentFiles : []
+        appVersion: typeof AppInfo !== "undefined" ? AppInfo.version : ""
+        onOpenFileRequested: fileDialog.open()
+        onOpenUrlRequested: openUrlDialog.open()
+        onOpenSettingsRequested: window.openSettings()
+        onOpenRecentRequested: path => window.openMedia([path])
+        onRemoveRecentRequested: path => {
+            if (typeof Prefs !== "undefined")
+                Prefs.removeRecentFile(path)
         }
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: qsTr("Lumina")
-            color: Theme.titleText
-            font.pixelSize: 28
-            font.weight: Font.Light
-        }
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: qsTr("Drop a video here")
-            color: Theme.mutedText
-            font.pixelSize: 13
-        }
-        Button {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: qsTr("Open file…")
-            font.pixelSize: 12
-            enabled: window.renderReady
-            onClicked: fileDialog.open()
-            Accessible.name: qsTr("Open a video")
-            background: Rectangle {
-                implicitWidth: 112
-                implicitHeight: 32
-                radius: 6
-                color: parent.hovered ? "#353538" : "#262628"
-                border.color: "#48484B"
-            }
-        }
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: qsTr("Ctrl + O")
-            color: "#6C6C73"
-            font.pixelSize: 11
+        onClearRecentRequested: {
+            if (typeof Prefs !== "undefined")
+                Prefs.clearRecentFiles()
         }
     }
 
@@ -407,10 +393,17 @@ ApplicationWindow {
         y: 0
         width: parent.width
         height: Metrics.titleBarHeight
-        color: Theme.titleBarBg
+        color: Player.hasMedia ? Theme.bgTitleBar : Theme.bgSidebar
         opacity: window.chromeShown ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: window.chromeShown ? Metrics.fadeInMs : Metrics.fadeOutMs; easing.type: Easing.OutCubic } }
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: Metrics.hairline
+            color: Theme.separator
+        }
         MouseArea {
             anchors.fill: parent
             onPressed: window.startSystemMove()
@@ -487,6 +480,7 @@ ApplicationWindow {
             anchors.right: parent.right
             anchors.rightMargin: 12
             height: parent.height
+            visible: Player.hasMedia
             text: qsTr("Open…")
             font.pixelSize: 11
             opacity: hovered || visualFocus ? 1 : 0.65
@@ -548,6 +542,10 @@ ApplicationWindow {
         onTracksRequested: tracksMenu.open()
         onPlaylistRequested: window.showRightPanel(0)
         onSettingsRequested: window.openSettings()
+        onHoveredChanged: {
+            if (!hovered && !interacting && Player.hasMedia && !Player.paused)
+                autoHide.restart()
+        }
     }
 
     Rectangle {
@@ -644,6 +642,7 @@ ApplicationWindow {
     DarkMenu {
         id: contextMenu
         MenuItem { text: qsTr("Open file…"); onTriggered: fileDialog.open() }
+        MenuItem { text: qsTr("Open URL…"); onTriggered: openUrlDialog.open() }
         MenuItem { text: Player.paused ? qsTr("Play") : qsTr("Pause"); enabled: Player.hasMedia; onTriggered: Player.togglePause() }
         MenuItem { text: qsTr("Fullscreen"); onTriggered: window.toggleFullscreen() }
         MenuItem { text: qsTr("Playlist"); onTriggered: window.showRightPanel(0) }
@@ -651,37 +650,22 @@ ApplicationWindow {
         MenuItem { text: qsTr("Settings…"); onTriggered: window.openSettings() }
     }
 
-
-    // S15 OSD: 24 px semibold value with soft shadow, top-left of the video.
-    Text {
-        id: osdLabel
-        anchors.left: video.left
-        anchors.top: video.top
-        anchors.margins: Metrics.space6
-        anchors.topMargin: window.chromeShown ? Metrics.space6 : Metrics.space6
+    // Unified modern OSD pill (volume, mute, seek, speed, feedback) cleanly below the title bar.
+    ModernOSD {
+        id: modernOsd
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: (window.chromeShown ? Metrics.titleBarHeight : 0) + 18
+        kind: window.osdKind
         text: window.osdText
-        color: "#FFFFFF"
-        font.family: Metrics.fontFamily
-        font.pixelSize: Metrics.fontOSD
-        font.weight: Font.DemiBold
-        opacity: window.osdText ? 1 : 0
-        visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: window.reduceEffects ? 0 : Metrics.toastInMs } }
-        layer.enabled: true
-        style: Text.Outline
-        styleColor: Qt.rgba(0, 0, 0, 0.6)
+        value: window.osdValue
+        maxValue: window.osdMaxValue
+        active: window.osdActive
+        reduceEffects: window.reduceEffects
     }
 
-    // S15 toast: one pill above the OSC with an optional action.
-    Toast {
-        id: actionToast
-        x: (window.width - width) / 2
-        y: window.height - (window.controlsShown ? Metrics.oscHeight + Metrics.oscBottomMargin : Metrics.space6)
-           - height - Metrics.space2
-        message: window.toastText
-        visible: window.toastText !== ""
-        onVisibleChanged: visible ? open() : close()
-        onActionTriggered: { /* hooked by surfaces that need an action */ }
+    OpenUrlDialog {
+        id: openUrlDialog
+        onOpenedUrl: url => window.openMedia([url])
     }
     BusyIndicator { anchors.centerIn: video; running: Player.buffering; visible: running; width: 42; height: 42 }
     Rectangle {
@@ -773,6 +757,7 @@ ApplicationWindow {
     }
     Shortcut { sequence: "Space"; onActivated: { Player.togglePause(); window.revealControls() } }
     Shortcut { sequence: "Ctrl+O"; onActivated: fileDialog.open() }
+    Shortcut { sequence: "Ctrl+U"; onActivated: openUrlDialog.open() }
     Shortcut { sequence: "Ctrl+Q"; onActivated: window.close() }
     Shortcut { sequence: "F"; onActivated: window.toggleFullscreen() }
     Shortcut { sequence: "Alt+Return"; onActivated: window.toggleFullscreen() }

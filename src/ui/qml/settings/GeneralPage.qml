@@ -18,10 +18,10 @@ PrefPage {
                 width: Metrics.settingsControlWidth
                 label: qsTr("Resume playback")
                 model: [
-                    { value: "always", label: qsTr("Always resume") },
-                    { value: "never", label: qsTr("Start from the beginning") }
+                    { value: "never", label: qsTr("Start from the beginning") },
+                    { value: "always", label: qsTr("Always resume") }
                 ]
-                currentValue: page.prefs ? page.prefs.resumeBehavior : "always"
+                currentValue: page.prefs ? page.prefs.resumeBehavior : "never"
                 onActivated: value => { if (page.prefs) page.prefs.resumeBehavior = value }
             }
         }
@@ -55,11 +55,12 @@ PrefPage {
                 width: Metrics.settingsControlWidth
                 label: qsTr("After the last item")
                 model: [
-                    { value: "keep", label: qsTr("Keep the window open") },
+                    { value: "rewind", label: qsTr("Return to start") },
                     { value: "loop", label: qsTr("Play the playlist again") },
+                    { value: "keep", label: qsTr("Stay on the last frame") },
                     { value: "quit", label: qsTr("Quit Lumina") }
                 ]
-                currentValue: page.prefs ? page.prefs.afterPlayback : "keep"
+                currentValue: page.prefs ? page.prefs.afterPlayback : "rewind"
                 onActivated: value => { if (page.prefs) page.prefs.afterPlayback = value }
             }
         }

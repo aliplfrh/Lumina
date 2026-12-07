@@ -10,7 +10,7 @@ Item {
     property bool fullscreen: false
     property bool showRemaining: false
     readonly property bool hovered: hover.hovered
-    readonly property bool interacting: seek.pressed || volume.pressed || activeFocus
+    readonly property bool interacting: seek.pressed || volume.pressed
     signal fullscreenRequested()
     signal pipRequested()
     signal tracksRequested()

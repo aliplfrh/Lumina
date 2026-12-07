@@ -75,19 +75,19 @@ PrefPage {
         }
         PrefRow {
             label: qsTr("Auto-hide after")
-            caption: qsTr("Delay before the controller and cursor fade out during playback")
-            keywords: "autohide hide timeout seconds osc fade"
+            caption: qsTr("Delay before the bottom controller fades out when the cursor stops moving")
+            keywords: "autohide hide timeout seconds osc fade fast speed"
             Stepper {
-                from: 1
-                to: 10
-                step: 1
-                decimals: 0
+                from: 0.5
+                to: 10.0
+                step: 0.5
+                decimals: 1
                 suffix: qsTr(" s")
                 label: qsTr("Auto-hide after")
                 Binding on value {
-                    value: page.prefs ? page.prefs.autoHideSeconds : 3
+                    value: page.prefs ? page.prefs.autoHideSeconds : 1.5
                 }
-                onChanged: v => { if (page.prefs) page.prefs.autoHideSeconds = Math.round(v) }
+                onChanged: v => { if (page.prefs) page.prefs.autoHideSeconds = Math.round(v * 10) / 10 }
             }
         }
         PrefRow {

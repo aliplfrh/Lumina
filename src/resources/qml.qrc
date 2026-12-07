@@ -25,6 +25,7 @@
     <file alias="IconButton.qml">../ui/qml/components/IconButton.qml</file>
     <file alias="KeyRecorder.qml">../ui/qml/components/KeyRecorder.qml</file>
     <file alias="Menu.qml">../ui/qml/components/Menu.qml</file>
+    <file alias="ModernOSD.qml">../ui/qml/components/ModernOSD.qml</file>
     <file alias="PathField.qml">../ui/qml/components/PathField.qml</file>
     <file alias="PopUpButton.qml">../ui/qml/components/PopUpButton.qml</file>
     <file alias="PrefPage.qml">../ui/qml/components/PrefPage.qml</file>
@@ -45,6 +46,7 @@
     <file alias="Toast.qml">../ui/qml/components/Toast.qml</file>
     <file alias="ToggleButton.qml">../ui/qml/components/ToggleButton.qml</file>
     <file alias="Tooltip.qml">../ui/qml/components/Tooltip.qml</file>
+    <file alias="WelcomeView.qml">../ui/qml/components/WelcomeView.qml</file>
   </qresource>
   <qresource prefix="/qml/panels">
     <file alias="DefaultAppsPanel.qml">../ui/qml/panels/DefaultAppsPanel.qml</file>

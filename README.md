@@ -9,7 +9,7 @@ not an IINA port or an official IINA product.
 
 ## Download
 
-Download the **Windows installer** (`Lumina-0.1.1-Setup.exe`) or **portable ZIP**
+Download the **Windows installer** (`Lumina-0.1.2-Setup.exe`) or **portable ZIP**
 (`Lumina-portable.zip`) from [Releases](https://github.com/aliplfrh/Lumina/releases).
 Windows 10/11 x64 is supported. This is a **pre-release**: see
 [Known limitations](#known-limitations) before using it as your primary player.
@@ -26,6 +26,9 @@ file associations automatically. See [default-app.md](docs/default-app.md).
 - Video and audio playback through libmpv, including local files and streams.
 - Floating playback controls, playlist and quick playback adjustments.
 - Ten-page Settings window; press **Ctrl+P** or click the player gear icon.
+- Refreshed welcome screen with recent files and a unified playback OSD.
+- New files start at 00:00 by default; playback returns to the start at the end.
+- Adjustable on-screen controller auto-hide delay (0.5–10 seconds).
 - Remembers the last volume across restarts (configurable under Audio).
 - Resizes the player window for landscape and portrait video.
 - Per-user installer and a portable build.
@@ -63,10 +66,9 @@ scope and UI progress.
 
 - Some UI surfaces are unfinished or have not been visually verified against
   reference screenshots; this is not a feature-complete 1.0 release.
-- On the release machine, the three CTest suites passed, but the playback
-  acceptance smoke test missed its 57 fps threshold (37.3 fps measured on one
-  run). It reported no render errors; playback performance still needs more
-  investigation on different hardware.
+- The three CTest suites, playback acceptance smoke test and window geometry
+  test passed for 0.1.2. Playback throughput can vary with hardware and load;
+  an earlier 0.1.1 run missed the 57 fps smoke-test threshold.
 - Existing Windows file defaults require user confirmation; silent installs
   cannot override a protected `UserChoice`.
 
