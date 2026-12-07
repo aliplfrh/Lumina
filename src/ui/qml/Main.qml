@@ -30,20 +30,20 @@ ApplicationWindow {
     palette.highlightedText: "#FFFFFF"
 
     property bool renderReady: false
-    property bool blurEnabled: true
+    property bool blurEnabled: typeof Prefs !== "undefined" ? Prefs.blurBackground : true
     property bool keepControls: false
-    property bool stayOnTop: false
+    property bool stayOnTop: typeof Prefs !== "undefined" ? Prefs.stayOnTop : false
     property bool controlsAwake: false
     property bool pipMode: false
     property bool dockTitleBar: false
     property bool edgeToEdge: true
-    property bool reduceEffects: false
+    property bool reduceEffects: typeof Prefs !== "undefined" ? Prefs.reduceEffects : false
     property bool dockOSC: false
-    property string oscPosition: "bottom"
+    property string oscPosition: typeof Prefs !== "undefined" ? Prefs.oscPosition : "bottom"
     property string osdText: ""
     property rect savedGeometry: Qt.rect(0, 0, 960, 600)
     property rect restoredGeometry: Qt.rect(0, 0, 0, 0)
-    property bool lockAspect: UiSettings.lockAspect
+    property bool lockAspect: typeof Prefs !== "undefined" ? Prefs.lockAspect : UiSettings.lockAspect
     readonly property bool previewMode: typeof PreviewMode !== "undefined" && PreviewMode
     readonly property bool chromeDocked: dockTitleBar && !fullscreen && !pipMode
     readonly property int chromeHeight: chromeDocked ? Metrics.titleBarHeight : 0
@@ -64,6 +64,10 @@ ApplicationWindow {
                                           || menuOpen || osc.hovered || osc.interacting
     readonly property bool chromeShown: !pipMode && (!fullscreen || controlsShown)
 
+    function openSettings(pageKey) {
+        settingsWindow.showPage(pageKey || "general")
+    }
+
     function revealControls() {
         controlsAwake = true
         autoHide.restart()
@@ -83,7 +87,8 @@ ApplicationWindow {
         const h = Math.max(ScreenHints.minimumHeight + chromeHeight, Math.round(targetHeight))
         const targetX = Math.round(bounds.x + (bounds.width - w) / 2)
         const targetY = Math.round(bounds.y + (bounds.height - h) / 2)
-        const animated = UiSettings.animateWindowResize && !reduceEffects && !smokeTest
+        const animPref = typeof Prefs !== "undefined" ? Prefs.animateWindowResize : UiSettings.animateWindowResize
+        const animated = animPref && !reduceEffects && !smokeTest
         if (animated) {
             resizeAnim.start(Qt.rect(x, y, width, height), Qt.rect(targetX, targetY, w, h))
         } else {
@@ -99,10 +104,11 @@ ApplicationWindow {
     function fitWindowToVideo() {
         if (pipMode || fullscreen)
             return
-        if (UiSettings.resizeOnOpen === "keep")
+        const resizeMode = typeof Prefs !== "undefined" ? Prefs.resizeOnOpen : UiSettings.resizeOnOpen
+        if (resizeMode === "keep")
             return
         const area = screenWorkArea()
-        if (UiSettings.resizeOnOpen === "screen") {
+        if (resizeMode === "screen") {
             const w = Math.max(ScreenHints.minimumWidth,
                                Math.round(area.width * UiSettings.fitRatio))
             const h = Math.max(ScreenHints.minimumHeight + chromeHeight,
@@ -273,7 +279,7 @@ ApplicationWindow {
     }
     onStayOnTopChanged: Chrome.setAlwaysOnTop(pipMode || stayOnTop)
 
-    Timer { id: autoHide; interval: Theme.autoHideMs; onTriggered: window.controlsAwake = false }
+    Timer { id: autoHide; interval: typeof Prefs !== "undefined" ? Prefs.autoHideSeconds * 1000 : Metrics.autoHideMs; onTriggered: window.controlsAwake = false }
     Timer { id: toastTimer; interval: Metrics.toastHoldMs; onTriggered: window.toastText = "" }
     Timer { id: osdTimer; interval: Metrics.toastHoldMs; onTriggered: window.osdText = "" }
     Timer { id: clickTimer; interval: 220; onTriggered: Player.togglePause() }
@@ -300,17 +306,28 @@ ApplicationWindow {
         onClicked: function(mouse) {
             if (mouse.button === Qt.RightButton) contextMenu.popup()
             else if (window.pipMode) window.startSystemMove()
-            else if (Player.hasMedia) clickTimer.restart()
-            else fileDialog.open()
+            else if (Player.hasMedia) {
+                if (typeof Prefs === "undefined" || Prefs.clickToPause)
+                    clickTimer.restart()
+            } else fileDialog.open()
         }
         onDoubleClicked: function(mouse) {
             if (mouse.button === Qt.LeftButton) {
                 clickTimer.stop()
-                window.toggleFullscreen()
+                if (typeof Prefs === "undefined" || Prefs.doubleClickFullscreen)
+                    window.toggleFullscreen()
             }
         }
         onWheel: function(wheel) {
-            Player.setVolume(Player.volume + (wheel.angleDelta.y > 0 ? 5 : -5))
+            const action = typeof Prefs !== "undefined" ? Prefs.scrollAction : "volume"
+            const dir = wheel.angleDelta.y > 0 ? 1 : -1
+            if (action === "volume") {
+                const step = typeof Prefs !== "undefined" ? Prefs.volumeStep : 5
+                Player.setVolume(Player.volume + dir * step)
+            } else if (action === "seek") {
+                const step = typeof Prefs !== "undefined" ? Prefs.arrowSeek : 5
+                Player.seekRelative(dir * step)
+            }
             window.revealControls()
         }
     }
@@ -493,7 +510,7 @@ ApplicationWindow {
         mainWindow: window
         tabs: [
             { label: qsTr("Playlist"), glyph: "playlist", panel: window.playlistPanel },
-            { label: qsTr("Settings"), glyph: "settings", panel: window.quickSettingsPanel },
+            { label: qsTr("Playback"), glyph: "settings", panel: window.quickSettingsPanel },
             { label: qsTr("Layout"), glyph: "layout", panel: window.layoutPanel },
             { label: qsTr("Plugins"), glyph: "plugin", panel: window.pluginsPanel }
         ]
@@ -521,6 +538,7 @@ ApplicationWindow {
            : window.height - height - Math.min(Metrics.oscBottomMargin, window.height * 0.16)
         blurEnabled: window.blurEnabled && !window.reduceEffects
         fullscreen: window.fullscreen
+        showRemaining: typeof Prefs !== "undefined" ? Prefs.showRemaining : false
         opacity: window.controlsShown && Player.hasMedia && !window.pipMode ? 1 : 0
         visible: opacity > 0
         enabled: opacity > 0.1
@@ -529,7 +547,7 @@ ApplicationWindow {
         onPipRequested: window.togglePip()
         onTracksRequested: tracksMenu.open()
         onPlaylistRequested: window.showRightPanel(0)
-        onSettingsRequested: window.showRightPanel(1)
+        onSettingsRequested: window.openSettings()
     }
 
     Rectangle {
@@ -629,6 +647,8 @@ ApplicationWindow {
         MenuItem { text: Player.paused ? qsTr("Play") : qsTr("Pause"); enabled: Player.hasMedia; onTriggered: Player.togglePause() }
         MenuItem { text: qsTr("Fullscreen"); onTriggered: window.toggleFullscreen() }
         MenuItem { text: qsTr("Playlist"); onTriggered: window.showRightPanel(0) }
+        MenuSeparator {}
+        MenuItem { text: qsTr("Settings…"); onTriggered: window.openSettings() }
     }
 
 
@@ -758,21 +778,24 @@ ApplicationWindow {
     Shortcut { sequence: "Alt+Return"; onActivated: window.toggleFullscreen() }
     Shortcut { sequence: "Escape"; onActivated: { if (window.pipMode) window.togglePip(); else if (window.fullscreen) window.showNormal(); else if (window.rightPanelOpen || window.leftPanelOpen) { window.rightPanelOpen = false; window.leftPanelOpen = false } } }
     Shortcut { sequence: "P"; onActivated: window.togglePip() }
-    Shortcut { sequence: "T"; onActivated: window.stayOnTop = !window.stayOnTop }
+    Shortcut { sequence: "T"; onActivated: if (typeof Prefs !== "undefined") Prefs.stayOnTop = !Prefs.stayOnTop; else window.stayOnTop = !window.stayOnTop }
     Shortcut { sequence: "M"; onActivated: Player.toggleMute() }
-    Shortcut { sequence: "Left"; onActivated: Player.seekRelative(-5) }
-    Shortcut { sequence: "Right"; onActivated: Player.seekRelative(5) }
-    Shortcut { sequence: "Up"; onActivated: Player.setVolume(Player.volume + 5) }
-    Shortcut { sequence: "Down"; onActivated: Player.setVolume(Player.volume - 5) }
-    Shortcut { sequence: "["; onActivated: Player.setSpeed(Player.speed - 0.25) }
-    Shortcut { sequence: "]"; onActivated: Player.setSpeed(Player.speed + 0.25) }
+    Shortcut { sequence: "S"; onActivated: Player.screenshot() }
+    Shortcut { sequence: "Left"; onActivated: Player.seekRelative(-(typeof Prefs !== "undefined" ? Prefs.arrowSeek : 5)) }
+    Shortcut { sequence: "Right"; onActivated: Player.seekRelative(typeof Prefs !== "undefined" ? Prefs.arrowSeek : 5) }
+    Shortcut { sequence: "Shift+Left"; onActivated: Player.seekRelative(-(typeof Prefs !== "undefined" ? Prefs.shiftSeek : 1)) }
+    Shortcut { sequence: "Shift+Right"; onActivated: Player.seekRelative(typeof Prefs !== "undefined" ? Prefs.shiftSeek : 1) }
+    Shortcut { sequence: "Up"; onActivated: Player.setVolume(Player.volume + (typeof Prefs !== "undefined" ? Prefs.volumeStep : 5)) }
+    Shortcut { sequence: "Down"; onActivated: Player.setVolume(Player.volume - (typeof Prefs !== "undefined" ? Prefs.volumeStep : 5)) }
+    Shortcut { sequence: "["; onActivated: Player.setSpeed(Player.speed - (typeof Prefs !== "undefined" ? Prefs.speedStep : 0.25)) }
+    Shortcut { sequence: "]"; onActivated: Player.setSpeed(Player.speed + (typeof Prefs !== "undefined" ? Prefs.speedStep : 0.25)) }
     Shortcut { sequence: "Backspace"; onActivated: Player.setSpeed(1) }
     Shortcut { sequence: "."; onActivated: Player.frameStep() }
     Shortcut { sequence: ","; onActivated: Player.frameStep(true) }
     Shortcut { sequence: "Ctrl+L"; onActivated: window.showRightPanel(0) }
     Shortcut { sequence: "Ctrl+;"; onActivated: window.showRightPanel(1) }
     Shortcut { sequence: "Ctrl+Shift+L"; onActivated: window.showRightPanel(2) }
-    Shortcut { sequence: "Ctrl+P"; onActivated: settingsWindow.show() }
+    Shortcut { sequence: "Ctrl+P"; onActivated: window.openSettings() }
     Shortcut { sequence: "Ctrl+I"; onActivated: inspectorWindow.show() }
     Shortcut { sequence: "Ctrl+Y"; onActivated: historyWindow.show() }
     Shortcut { sequence: "Ctrl+Shift+M"; onActivated: musicModeWindow.show() }

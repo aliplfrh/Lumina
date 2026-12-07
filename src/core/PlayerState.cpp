@@ -1,6 +1,8 @@
 #include "PlayerState.h"
 #include "MpvController.h"
+#include "Preferences.h"
 
+#include <QDir>
 #include <QFileInfo>
 #include <QUrl>
 #include <algorithm>
@@ -195,12 +197,31 @@ void PlayerState::togglePause()
         m_controller->command({"cycle", "pause"});
 }
 
+void PlayerState::setPreferences(Preferences *prefs)
+{
+    m_prefs = prefs;
+    if (m_controller && m_prefs) {
+        connect(m_controller, &MpvController::eofReached, this, [this] {
+            if (m_prefs && m_prefs->afterPlayback() == QStringLiteral("quit")) {
+                const QVariant pos = m_controller->property(QStringLiteral("playlist-pos"));
+                const QVariant count = m_controller->property(QStringLiteral("playlist-count"));
+                if (!pos.isValid() || pos.toInt() < 0 || pos.toInt() + 1 >= count.toInt())
+                    emit quitAfterPlaybackRequested();
+            }
+        });
+    }
+}
+
 void PlayerState::openFile(const QString &path)
 {
     m_error.clear();
     emit errorChanged();
-    if (m_controller)
+    if (m_controller) {
+        if (m_prefs)
+            m_controller->setProperty(QStringLiteral("pause"),
+                                      m_prefs->pauseOnOpen() ? QStringLiteral("yes") : QStringLiteral("no"));
         m_controller->openFile(path);
+    }
 }
 
 void PlayerState::openFiles(const QStringList &paths)
@@ -236,9 +257,12 @@ void PlayerState::setVolume(double volume)
 {
     if (!std::isfinite(volume))
         return;
-    const auto bounded = std::clamp(volume, 0.0, 100.0);
+    const double maxVol = m_prefs ? static_cast<double>(m_prefs->maxVolume()) : 100.0;
+    const auto bounded = std::clamp(volume, 0.0, maxVol);
     if (m_controller)
         m_controller->command({"set", "volume", QString::number(bounded)});
+    if (m_prefs)
+        m_prefs->setLastVolume(qRound(bounded));
     emit toastRequested(tr("Volume %1%").arg(qRound(bounded)));
 }
 
@@ -297,6 +321,34 @@ void PlayerState::frameStep(bool backwards)
 {
     if (m_controller && m_hasMedia)
         m_controller->command({backwards ? "frame-back-step" : "frame-step"});
+}
+
+void PlayerState::screenshot()
+{
+    if (!m_controller || !m_hasMedia)
+        return;
+    const bool includeSubs = !m_prefs || m_prefs->screenshotIncludeSubtitles();
+    m_controller->command({QStringLiteral("screenshot"),
+                           includeSubs ? QStringLiteral("subtitles") : QStringLiteral("video")});
+    emit toastRequested(tr("Screenshot saved"));
+}
+
+void PlayerState::clearWatchLater()
+{
+    if (!m_prefs)
+        return;
+    QDir dir(m_prefs->watchLaterDir());
+    if (dir.exists()) {
+        for (const QFileInfo &entry : dir.entryInfoList(QDir::Files | QDir::NoDotAndDotDot))
+            QFile::remove(entry.absoluteFilePath());
+    }
+    emit toastRequested(tr("Saved playback positions cleared"));
+}
+
+void PlayerState::setProperty(const QString &name, const QString &value)
+{
+    if (m_controller && !name.isEmpty())
+        m_controller->setProperty(name, value);
 }
 
 QString PlayerState::formatTime(double seconds)

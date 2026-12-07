@@ -15,6 +15,7 @@
   </qresource>
   <qresource prefix="/qml/components">
     <file alias="ColorWell.qml">../ui/qml/components/ColorWell.qml</file>
+    <file alias="ConfirmDialog.qml">../ui/qml/components/ConfirmDialog.qml</file>
     <file alias="Dialog.qml">../ui/qml/components/Dialog.qml</file>
     <file alias="EmptyState.qml">../ui/qml/components/EmptyState.qml</file>
     <file alias="FileIcon.qml">../ui/qml/components/FileIcon.qml</file>
@@ -24,7 +25,13 @@
     <file alias="IconButton.qml">../ui/qml/components/IconButton.qml</file>
     <file alias="KeyRecorder.qml">../ui/qml/components/KeyRecorder.qml</file>
     <file alias="Menu.qml">../ui/qml/components/Menu.qml</file>
+    <file alias="PathField.qml">../ui/qml/components/PathField.qml</file>
     <file alias="PopUpButton.qml">../ui/qml/components/PopUpButton.qml</file>
+    <file alias="PrefPage.qml">../ui/qml/components/PrefPage.qml</file>
+    <file alias="PrefRow.qml">../ui/qml/components/PrefRow.qml</file>
+    <file alias="PrefSection.qml">../ui/qml/components/PrefSection.qml</file>
+    <file alias="PrefSidebar.qml">../ui/qml/components/PrefSidebar.qml</file>
+    <file alias="PushButton.qml">../ui/qml/components/PushButton.qml</file>
     <file alias="SearchField.qml">../ui/qml/components/SearchField.qml</file>
     <file alias="SectionHeader.qml">../ui/qml/components/SectionHeader.qml</file>
     <file alias="SeekSlider.qml">../ui/qml/components/SeekSlider.qml</file>
@@ -53,6 +60,18 @@
     <file alias="SettingsWindow.qml">../ui/qml/windows/SettingsWindow.qml</file>
     <file alias="WelcomeWindow.qml">../ui/qml/windows/WelcomeWindow.qml</file>
   </qresource>
+  <qresource prefix="/qml/settings">
+    <file alias="AdvancedPage.qml">../ui/qml/settings/AdvancedPage.qml</file>
+    <file alias="AudioPage.qml">../ui/qml/settings/AudioPage.qml</file>
+    <file alias="ControlsPage.qml">../ui/qml/settings/ControlsPage.qml</file>
+    <file alias="GeneralPage.qml">../ui/qml/settings/GeneralPage.qml</file>
+    <file alias="InterfacePage.qml">../ui/qml/settings/InterfacePage.qml</file>
+    <file alias="KeyBindingsPage.qml">../ui/qml/settings/KeyBindingsPage.qml</file>
+    <file alias="NetworkPage.qml">../ui/qml/settings/NetworkPage.qml</file>
+    <file alias="SubtitlesPage.qml">../ui/qml/settings/SubtitlesPage.qml</file>
+    <file alias="UtilitiesPage.qml">../ui/qml/settings/UtilitiesPage.qml</file>
+    <file alias="VideoPage.qml">../ui/qml/settings/VideoPage.qml</file>
+  </qresource>
   <qresource prefix="/qml/dialogs">
     <file alias="JumpToDialog.qml">../ui/qml/dialogs/JumpToDialog.qml</file>
     <file alias="OpenUrlDialog.qml">../ui/qml/dialogs/OpenUrlDialog.qml</file>
@@ -74,8 +93,10 @@
     <file alias="folder.svg">./icons/folder.svg</file>
     <file alias="forward.svg">./icons/forward.svg</file>
     <file alias="fullscreen.svg">./icons/fullscreen.svg</file>
+    <file alias="globe.svg">./icons/globe.svg</file>
     <file alias="history.svg">./icons/history.svg</file>
     <file alias="info.svg">./icons/info.svg</file>
+    <file alias="keyboard.svg">./icons/keyboard.svg</file>
     <file alias="layout.svg">./icons/layout.svg</file>
     <file alias="link.svg">./icons/link.svg</file>
     <file alias="lock.svg">./icons/lock.svg</file>
@@ -84,6 +105,7 @@
     <file alias="maximize.svg">./icons/maximize.svg</file>
     <file alias="minus.svg">./icons/minus.svg</file>
     <file alias="mirror.svg">./icons/mirror.svg</file>
+    <file alias="mouse.svg">./icons/mouse.svg</file>
     <file alias="music-note.svg">./icons/music-note.svg</file>
     <file alias="muted.svg">./icons/muted.svg</file>
     <file alias="next.svg">./icons/next.svg</file>
@@ -108,6 +130,7 @@
     <file alias="shuffle.svg">./icons/shuffle.svg</file>
     <file alias="sidebar-left.svg">./icons/sidebar-left.svg</file>
     <file alias="sidebar-right.svg">./icons/sidebar-right.svg</file>
+    <file alias="sliders.svg">./icons/sliders.svg</file>
     <file alias="stop.svg">./icons/stop.svg</file>
     <file alias="subtitles.svg">./icons/subtitles.svg</file>
     <file alias="tracks.svg">./icons/tracks.svg</file>
@@ -118,6 +141,7 @@
     <file alias="volume1.svg">./icons/volume1.svg</file>
     <file alias="volume2.svg">./icons/volume2.svg</file>
     <file alias="volume3.svg">./icons/volume3.svg</file>
+    <file alias="wrench.svg">./icons/wrench.svg</file>
   </qresource>
   <qresource prefix="/branding">
     <file alias="lumina.png">icons/lumina.png</file>

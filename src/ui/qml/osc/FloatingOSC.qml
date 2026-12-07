@@ -170,7 +170,7 @@ Item {
         padding: 0
         text: control.showRemaining ? qsTr("Show total time") : qsTr("Show remaining time")
         Accessible.name: text
-        onClicked: control.showRemaining = !control.showRemaining
+        onClicked: if (typeof Prefs !== "undefined") Prefs.showRemaining = !Prefs.showRemaining; else control.showRemaining = !control.showRemaining
         background: Rectangle { color: remaining.hovered ? Theme.hoverBg : "transparent"; radius: 3 }
         contentItem: Text {
             id: timeText

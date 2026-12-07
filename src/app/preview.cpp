@@ -1,5 +1,6 @@
 #include "core/MpvRenderItem.h"
 #include "core/PlayerState.h"
+#include "core/Preferences.h"
 #include "AppInfo.h"
 #include "FileAssociations.h"
 #include "WindowChrome.h"
@@ -25,6 +26,7 @@ int main(int argc, char **argv)
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
     QQuickStyle::setStyle("Basic");
     QGuiApplication app(argc, argv);
+    QCoreApplication::setOrganizationName("Lumina");
     QCoreApplication::setApplicationName("Lumina UI preview");
     QCommandLineParser parser;
     parser.addHelpOption();
@@ -75,12 +77,15 @@ int main(int argc, char **argv)
                               {"label", "Indonesian · ind"}});
     player.setPreviewTracks(tracks);
 
+    Preferences prefs(nullptr, QString(), true);
+    player.setPreferences(&prefs);
     WindowChrome chrome;
     AppInfo appInfo;
     FileAssociations fileTypes;
     QQmlApplicationEngine engine;
     qmlRegisterType<MpvRenderItem>("Lumina", 1, 0, "MpvRenderItem");
     engine.rootContext()->setContextProperty("Player", &player);
+    engine.rootContext()->setContextProperty("Prefs", &prefs);
     engine.rootContext()->setContextProperty("Chrome", &chrome);
     engine.rootContext()->setContextProperty("AppInfo", &appInfo);
     engine.rootContext()->setContextProperty("FileTypes", &fileTypes);

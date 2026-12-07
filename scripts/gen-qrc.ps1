@@ -42,6 +42,10 @@ $lines += '  <qresource prefix="/qml/windows">'
 $lines += Lines (Get-ChildItem 'src\ui\qml\windows' -Filter *.qml -ErrorAction SilentlyContinue | Sort-Object Name)
 $lines += '  </qresource>'
 
+$lines += '  <qresource prefix="/qml/settings">'
+$lines += Lines (Get-ChildItem 'src\ui\qml\settings' -Filter *.qml -ErrorAction SilentlyContinue | Sort-Object Name)
+$lines += '  </qresource>'
+
 $lines += '  <qresource prefix="/qml/dialogs">'
 $lines += Lines (Get-ChildItem 'src\ui\qml\dialogs' -Filter *.qml -ErrorAction SilentlyContinue | Sort-Object Name)
 $lines += '  </qresource>'

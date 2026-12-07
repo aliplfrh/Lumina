@@ -25,12 +25,15 @@ public:
     MpvHandle handle() const { return m_handle; }
     void command(const QStringList &arguments);
     void openFile(const QString &path);
+    void setProperty(const QString &name, const QString &value);
+    void setLogLevel(const QString &level);
     // Synchronous read of a property as a node; empty when unavailable.
     QVariant property(const QString &name) const;
 
 signals:
     void propertyChanged(const QString &name, const QVariant &value);
     void fileLoaded();
+    void eofReached();
     void errorOccurred(const QString &message);
     void shutdownRequested();
 

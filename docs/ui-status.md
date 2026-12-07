@@ -1,6 +1,6 @@
 # UI status
 
-Updated: 2026-12-05
+Updated: 2026-12-07
 
 Reference captures: **none supplied**. Every surface below is built from the
 written specification and marked `UNVERIFIED`. Place captures in `reference/`
@@ -16,12 +16,12 @@ outside budget, `UNVERIFIED` = no reference capture, `STUB` = placeholder only.
 | S2 | OSC variants | U1 | UNVERIFIED | Floating bottom and top built; docked bar pending. |
 | S3 | Welcome window | U3 | UNVERIFIED | Built and previewed. |
 | S4a | Playlist / Chapters sidebar | U2 | UNVERIFIED | Built; keyboard and resize QA pending. |
-| S4b | Quick Settings sidebar | U2 | UNVERIFIED | Built; live video effects pending. |
+| S4b | Playback quick-settings sidebar | U2 | UNVERIFIED | Live video/audio/subtitle adjustments built; player gear opens the full Settings window. |
 | S4c | Layout pane | U2 | UNVERIFIED | Built; native title-bar mode pending. |
 | S4d | Plugins pane | U2 | STUB | P2 placeholder. |
 | S5 | Music Mode / mini player | U5 | UNVERIFIED | Music-mode window built; auto-switch and mini player pending. |
 | S6 | Picture-in-Picture | U5 | UNVERIFIED | Pending. |
-| S7 | Settings window | U4 | UNVERIFIED | Built; General/Interface/Playback/Subtitles/Default apps tabs live, others pending. |
+| S7 | Settings window | U4 | UNVERIFIED | Ten pages built with live preferences and search; visual comparison to references pending. |
 | S8 | Playback History | U6 | UNVERIFIED | Built and previewed. |
 | S9 | Inspector | U6 | UNVERIFIED | Built and previewed. |
 | S10 | Log viewer | U6 | STUB | P2 placeholder. |

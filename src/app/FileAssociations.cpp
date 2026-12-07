@@ -432,11 +432,12 @@ void FileAssociations::openDefaultAppsSettings()
                               CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&ui));
         if (SUCCEEDED(hr) && ui) {
             const auto name = AppInfo::displayName().toStdWString();
-            ui->LaunchAdvancedAssociationUI(name.c_str());
+            const HRESULT launchResult = ui->LaunchAdvancedAssociationUI(name.c_str());
             ui->Release();
             if (ownsCom)
                 CoUninitialize();
-            return;
+            if (SUCCEEDED(launchResult))
+                return;
         }
         if (ownsCom)
             CoUninitialize();

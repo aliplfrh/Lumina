@@ -55,8 +55,12 @@ build\Lumina.exe --unregister-defaults   # undo everything
 build\Lumina.exe --list-types            # the 59 extensions, one per line
 ```
 
-Installer: `installer\lumina.iss` runs `Lumina.exe --register-defaults` during
-install and offers to open the Default apps page on the final page.
+Installer: select **Make Lumina my default media player for supported formats
+(confirm in Windows)**. Setup registers all supported types, then the final
+page offers **Finish choosing Lumina as default in Windows Settings**. Keep
+that checked and click **Set defaults** on the Windows page for Lumina.
+Unattended/silent installs only register the app; Windows requires the user
+to confirm protected existing defaults.
 
 ## Finishing the remaining types
 

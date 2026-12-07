@@ -1,6 +1,7 @@
 #include "core/MpvController.h"
 #include "core/MpvRenderItem.h"
 #include "core/PlayerState.h"
+#include "core/Preferences.h"
 #include "AppInfo.h"
 #include "Associations.h"
 #include "FileAssociations.h"
@@ -39,8 +40,9 @@ int main(int argc, char **argv)
     QSurfaceFormat::setDefaultFormat(format);
     QQuickStyle::setStyle("Basic");
     QGuiApplication app(argc, argv);
+    QCoreApplication::setOrganizationName("Lumina");
     QCoreApplication::setApplicationName("Lumina");
-    QCoreApplication::setApplicationVersion("0.1.0");
+    QCoreApplication::setApplicationVersion("0.1.1");
     QGuiApplication::setApplicationDisplayName(AppInfo::displayName());
     QGuiApplication::setWindowIcon(QIcon(":/branding/lumina.png"));
     QCommandLineParser parser;
@@ -97,14 +99,18 @@ int main(int argc, char **argv)
 
     try {
         // Destruction order: QML window/renderer, state, controller/core.
+        Preferences prefs(nullptr, QString(), smoke || geometryReport);
         MpvController controller;
+        prefs.bindToMpv(&controller, !(smoke || geometryReport));
         PlayerState state(controller);
+        state.setPreferences(&prefs);
         WindowChrome chrome;
         AppInfo appInfo;
         FileAssociations fileTypes;
         QQmlApplicationEngine engine;
         qmlRegisterType<MpvRenderItem>("Lumina", 1, 0, "MpvRenderItem");
         engine.rootContext()->setContextProperty("Player", &state);
+        engine.rootContext()->setContextProperty("Prefs", &prefs);
         engine.rootContext()->setContextProperty("Chrome", &chrome);
         engine.rootContext()->setContextProperty("AppInfo", &appInfo);
         engine.rootContext()->setContextProperty("FileTypes", &fileTypes);
@@ -117,6 +123,7 @@ int main(int argc, char **argv)
             return 2;
         chrome.attach(window);
         AppInfo::setWindowAppId(static_cast<quintptr>(window->winId()));
+        QObject::connect(&state, &PlayerState::quitAfterPlaybackRequested, window, &QQuickWindow::close);
         if (smoke) {
             window->setWidth(1280);
             window->setHeight(720);
@@ -288,6 +295,10 @@ int main(int argc, char **argv)
             });
         }
         const int result = app.exec();
+        if (!smoke && !geometryReport && state.hasMedia()
+            && prefs.resumeBehavior() == QStringLiteral("always")) {
+            controller.command({QStringLiteral("write-watch-later-config")});
+        }
         controller.command({"stop"});
         return result;
     } catch (const std::exception &error) {

@@ -99,8 +99,16 @@ QtObject {
     readonly property int welcomeRow: 44
     readonly property int historyWidth: 720
     readonly property int historyHeight: 500
-    readonly property int settingsWidth: 840
+    readonly property int settingsWidth: 860
+    readonly property int settingsHeight: 640
     readonly property int settingsSidebarWidth: 200
+    readonly property int settingsSidebarRow: 30
+    readonly property int settingsPagePadding: 28
+    readonly property int settingsRowMinHeight: 44
+    readonly property int settingsRowPadding: 14
+    readonly property int settingsControlWidth: 220
+    readonly property int settingsCardRadius: 10
+    readonly property int fontPageTitle: 20
     readonly property int musicWidth: 340
     readonly property int musicHeight: 480
     readonly property int pipWidth: 320
