@@ -7,7 +7,7 @@ Slider {
     implicitWidth: 64
     implicitHeight: 32
     from: 0
-    to: 100
+    to: typeof Prefs !== "undefined" ? Prefs.maxVolume : 100
     stepSize: 1
     leftPadding: 6
     rightPadding: 6

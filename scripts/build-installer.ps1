@@ -1,7 +1,7 @@
 param(
     [switch]$SkipBuild,
     [switch]$SkipTests,
-    [string]$Version = '0.1.0'
+    [string]$Version = '0.1.1'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -48,11 +48,13 @@ if (-not $SkipBuild) {
 
 if (-not (Test-Path -LiteralPath $exe)) { throw "Missing $exe" }
 
-# A running copy locks the exe and every DLL next to it; the package would be a
-# silent mix of old and new files.
-$running = Get-Process -Name 'Lumina' -ErrorAction SilentlyContinue
-if ($running) {
-    throw 'Lumina is running. Close it before packaging (it locks the executable and DLLs).'
+# Only the build-directory copy can lock files being packaged. A running
+# installed copy has its own DLLs and should not prevent creating a release.
+$runningBuild = Get-CimInstance Win32_Process -Filter "name = 'Lumina.exe'" |
+    Where-Object { $_.ExecutablePath -and
+        [string]::Equals($_.ExecutablePath, $exe, [System.StringComparison]::OrdinalIgnoreCase) }
+if ($runningBuild) {
+    throw 'The build-directory Lumina.exe is running. Close it before packaging.'
 }
 
 Write-Step 'Cleaning dist'

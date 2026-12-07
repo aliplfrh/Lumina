@@ -25,6 +25,12 @@ QtObject {
         readonly property color danger: "#FF453A"
         readonly property color shadowWindow: Qt.rgba(0, 0, 0, 0.5)
         readonly property color menu: "#29292C"
+        readonly property color bgSidebar: "#191919"
+        readonly property color bgCard: Qt.rgba(1, 1, 1, 0.045)
+        readonly property color separator: Qt.rgba(1, 1, 1, 0.07)
+        readonly property color warning: "#FFB340"
+        readonly property color warningBg: Qt.rgba(1, 0.70, 0.25, 0.10)
+        readonly property color warningStroke: Qt.rgba(1, 0.70, 0.25, 0.32)
     }
 
     readonly property QtObject light: QtObject {
@@ -44,6 +50,12 @@ QtObject {
         readonly property color danger: "#C42B1C"
         readonly property color shadowWindow: Qt.rgba(0, 0, 0, 0.28)
         readonly property color menu: "#FFFFFF"
+        readonly property color bgSidebar: "#E9E9EE"
+        readonly property color bgCard: Qt.rgba(1, 1, 1, 0.80)
+        readonly property color separator: Qt.rgba(0, 0, 0, 0.08)
+        readonly property color warning: "#B25E00"
+        readonly property color warningBg: Qt.rgba(1, 0.62, 0.10, 0.12)
+        readonly property color warningStroke: Qt.rgba(0.70, 0.37, 0, 0.35)
     }
 
     readonly property QtObject c: useLight ? light : dark
@@ -63,6 +75,12 @@ QtObject {
     readonly property color accent: c.accent
     readonly property color danger: c.danger
     readonly property color shadowWindow: c.shadowWindow
+    readonly property color bgSidebar: c.bgSidebar
+    readonly property color bgCard: c.bgCard
+    readonly property color separator: c.separator
+    readonly property color warning: c.warning
+    readonly property color warningBg: c.warningBg
+    readonly property color warningStroke: c.warningStroke
 
     // Compatibility aliases used by earlier components.
     readonly property color windowBg: bgWindow

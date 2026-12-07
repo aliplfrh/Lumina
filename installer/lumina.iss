@@ -13,7 +13,7 @@
   #define SourceDir ".."
 #endif
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.0"
+  #define MyAppVersion "0.1.1"
 #endif
 
 #define MyAppName "Lumina"
@@ -57,7 +57,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "associations"; Description: "Open media files with Lumina (you confirm defaults in Windows)"; GroupDescription: "File types"
+Name: "associations"; Description: "Make Lumina my default media player for supported formats (confirm in Windows)"; GroupDescription: "File types"
 Name: "registerstartup"; Description: "Add Lumina to the Start menu"; GroupDescription: "Shortcuts"
 
 [Files]
@@ -86,6 +86,12 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--register-defaults"; \
   StatusMsg: "Registering media file types..."; Flags: runhidden waituntilterminated; \
   Tasks: associations
+; Windows protects existing per-extension UserChoice values. The visible
+; post-install action opens Lumina's Default apps page for the user's approval.
+; Silent installations register Lumina but cannot silently replace those choices.
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--set-defaults"; \
+  Description: "Finish choosing Lumina as default in Windows Settings"; \
+  Flags: postinstall skipifsilent; Tasks: associations
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; \
   Flags: nowait postinstall skipifsilent
 
@@ -107,10 +113,13 @@ begin
   AssocPage := CreateOutputMsgPage(wpSelectTasks,
     'Default media player',
     'Lumina registers the formats it can play',
-    'Setup registers Lumina for 61 video, audio and playlist formats.' + #13#10#13#10 +
-    'Windows protects a file type you have already opened with another app. ' +
-    'For those, Setup opens Settings > Apps > Default apps after installing so ' +
-    'you can choose Lumina once with "Set defaults".' + #13#10#13#10 +
+    'Select the file-types option to register every supported video, audio ' +
+    'and playlist format. Types without a prior Windows choice open with ' +
+    'Lumina immediately.' + #13#10#13#10 +
+    'Windows protects defaults already assigned to another app. On the final ' +
+    'page, keep "Finish choosing Lumina as default" checked. Windows will ' +
+    'open Default apps > Lumina; click "Set defaults" there to confirm ' +
+    'the remaining supported formats.' + #13#10#13#10 +
     'No administrator rights are needed: everything is stored for your user only.');
 end;
 

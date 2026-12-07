@@ -5,6 +5,7 @@
 #include <QVariantList>
 
 class MpvController;
+class Preferences;
 
 class PlayerState : public QObject
 {
@@ -28,6 +29,7 @@ public:
     explicit PlayerState(MpvController &controller, QObject *parent = nullptr);
     // Preview-only state: no mpv core, values supplied by the harness.
     explicit PlayerState(QObject *parent = nullptr);
+    void setPreferences(Preferences *prefs);
     void setPreviewPaused(bool value);
     void setPreviewPosition(double value);
     void setPreviewDuration(double value);
@@ -69,6 +71,9 @@ public:
     Q_INVOKABLE void selectTrack(const QString &type, int id);
     Q_INVOKABLE void addSubtitle(const QString &path);
     Q_INVOKABLE void frameStep(bool backwards = false);
+    Q_INVOKABLE void screenshot();
+    Q_INVOKABLE void clearWatchLater();
+    Q_INVOKABLE void setProperty(const QString &name, const QString &value);
     Q_INVOKABLE static QString formatTime(double seconds);
 
 signals:
@@ -86,9 +91,11 @@ signals:
     void tracksChanged();
     void videoSizeChanged();
     void toastRequested(const QString &text);
+    void quitAfterPlaybackRequested();
 
 private:
     MpvController *m_controller = nullptr;
+    Preferences *m_prefs = nullptr;
     bool m_paused = false;
     double m_position = 0.0;
     double m_duration = 0.0;

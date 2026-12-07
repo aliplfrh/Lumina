@@ -136,6 +136,28 @@ void MpvController::openFile(const QString &path)
     command({"loadfile", url.isLocalFile() ? url.toLocalFile() : path, "replace"});
 }
 
+void MpvController::setProperty(const QString &name, const QString &value)
+{
+    Q_ASSERT(QThread::currentThread() == thread());
+    if (!m_handle || name.isEmpty())
+        return;
+    const QByteArray key = name.toUtf8();
+    const QByteArray val = value.toUtf8();
+    const int rc = mpv_set_property_string(m_handle.get(), key.constData(), val.constData());
+    if (rc < 0)
+        qWarning().noquote() << QStringLiteral("mpv set %1=%2: %3")
+            .arg(name, value, QString::fromUtf8(mpv_error_string(rc)));
+}
+
+void MpvController::setLogLevel(const QString &level)
+{
+    Q_ASSERT(QThread::currentThread() == thread());
+    if (!m_handle)
+        return;
+    const QByteArray encoded = (level.isEmpty() ? QStringLiteral("no") : level).toUtf8();
+    mpv_request_log_messages(m_handle.get(), encoded.constData());
+}
+
 QVariant MpvController::property(const QString &name) const
 {
     if (!m_handle)
@@ -196,6 +218,8 @@ void MpvController::drainEvents()
             const auto *end = static_cast<mpv_event_end_file *>(event->data);
             if (end->reason == MPV_END_FILE_REASON_ERROR)
                 emit errorOccurred(tr("Could not play this file: %1").arg(QString::fromUtf8(mpv_error_string(end->error))));
+            else if (end->reason == MPV_END_FILE_REASON_EOF)
+                emit eofReached();
             break;
         }
         case MPV_EVENT_LOG_MESSAGE: {

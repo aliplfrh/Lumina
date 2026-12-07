@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Lumina VERSION 0.1.0 LANGUAGES CXX)
+project(Lumina VERSION 0.1.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -19,7 +19,8 @@ set_target_properties(mpv PROPERTIES
 
 add_library(lumina_spike_core STATIC
     src/core/MpvController.cpp src/core/MpvController.h
-    src/core/PlayerState.cpp src/core/PlayerState.h)
+    src/core/PlayerState.cpp src/core/PlayerState.h
+    src/core/Preferences.cpp src/core/Preferences.h)
 target_include_directories(lumina_spike_core PUBLIC src)
 target_link_libraries(lumina_spike_core PUBLIC Qt6::Core mpv)
 
@@ -70,7 +71,13 @@ target_link_libraries(tst_resizegeometry PRIVATE Qt6::Test)
 add_test(NAME resize-geometry COMMAND tst_resizegeometry -o -,txt)
 set_tests_properties(resize-geometry PROPERTIES TIMEOUT 20)
 
-foreach(target lumina_spike_core lumina-spike lumina-preview tst_mpvcontroller tst_resizegeometry)
+qt_add_executable(tst_preferences tests/tst_preferences.cpp)
+set_target_properties(tst_preferences PROPERTIES WIN32_EXECUTABLE FALSE)
+target_link_libraries(tst_preferences PRIVATE lumina_spike_core Qt6::Test)
+add_test(NAME preferences COMMAND tst_preferences -o -,txt)
+set_tests_properties(preferences PROPERTIES TIMEOUT 30)
+
+foreach(target lumina_spike_core lumina-spike lumina-preview tst_mpvcontroller tst_resizegeometry tst_preferences)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
     endif()
