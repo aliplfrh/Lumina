@@ -44,9 +44,14 @@ Controls.ApplicationWindow {
     property var matchCounts: []
 
     function showPage(key) {
+        sidebar.searchText = ""
         const index = pageKeys.indexOf(key)
         if (index >= 0)
             currentPage = index
+        if (key === "utilities") {
+            utilities.contentItem.contentY = 0
+            utilities.refreshTick++
+        }
         show()
         raise()
         requestActivate()
@@ -108,7 +113,11 @@ Controls.ApplicationWindow {
             Layout.fillHeight: true
             currentIndex: window.currentPage
 
-            GeneralPage { prefs: window.prefs; filter: window.filter }
+            GeneralPage {
+                prefs: window.prefs
+                filter: window.filter
+                onDefaultAppsRequested: window.showPage("utilities")
+            }
             InterfacePage { prefs: window.prefs; filter: window.filter }
             VideoPage { prefs: window.prefs; filter: window.filter }
             AudioPage { prefs: window.prefs; filter: window.filter }
@@ -118,6 +127,7 @@ Controls.ApplicationWindow {
             KeyBindingsPage { prefs: window.prefs; filter: window.filter }
             AdvancedPage { prefs: window.prefs; filter: window.filter }
             UtilitiesPage {
+                id: utilities
                 prefs: window.prefs
                 filter: window.filter
                 onRestoreDefaultsRequested: restoreDialog.open()

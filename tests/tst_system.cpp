@@ -6,12 +6,63 @@
 #include <QSignalSpy>
 #include <QUuid>
 #include <QtTest>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 class SystemFeaturesTest : public QObject
 {
     Q_OBJECT
 
 private slots:
+#ifdef Q_OS_WIN
+    void registrationRespectsOtherHandlers()
+    {
+        // Redirect this process's HKCU before exercising registration and removal.
+        struct Sandbox {
+            std::wstring path = (QStringLiteral("Software\\LuminaTest_")
+                + QUuid::createUuid().toString(QUuid::Id128)).toStdWString();
+            HKEY key = nullptr;
+            ~Sandbox() {
+                RegOverridePredefKey(HKEY_CURRENT_USER, nullptr);
+                if (key) {
+                    RegCloseKey(key);
+                    RegDeleteTreeW(HKEY_CURRENT_USER, path.c_str());
+                }
+            }
+        } sandbox;
+        QVERIFY(RegCreateKeyExW(HKEY_CURRENT_USER, sandbox.path.c_str(), 0, nullptr, 0,
+                                KEY_ALL_ACCESS, nullptr, &sandbox.key, nullptr) == ERROR_SUCCESS);
+        QVERIFY(RegOverridePredefKey(HKEY_CURRENT_USER, sandbox.key) == ERROR_SUCCESS);
+        QSettings mp4("HKEY_CURRENT_USER\\Software\\Classes\\.mp4", QSettings::NativeFormat);
+        mp4.setValue(".", "Other.Player");
+        mp4.setValue("OpenWithProgids/Other.Player", "keep");
+        QSettings choice("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\.mp4\\UserChoice",
+                         QSettings::NativeFormat);
+        choice.setValue("ProgId", "Other.Player");
+        QVERIFY(!FileAssociations::registered());
+        QString error;
+        QVERIFY2(FileAssociations::registerDefaults(&error, {"video"}), qPrintable(error));
+        QCOMPARE(FileAssociations::registeredTypes(), FileAssociations::extensionsForCategories({"video"}));
+        QCOMPARE(mp4.value(".").toString(), "Other.Player");
+        QCOMPARE(choice.value("ProgId").toString(), "Other.Player");
+        mp4.setValue(".", "Lumina.Media");
+        QVERIFY(FileAssociations::unregisterDefaults());
+        QVERIFY(!mp4.contains("."));
+        QCOMPARE(mp4.value("OpenWithProgids/Other.Player").toString(), "keep");
+        QCOMPARE(choice.value("ProgId").toString(), "Other.Player");
+    }
+#endif
+    void onlyKnownHandlersCountAsLumina()
+    {
+        QVERIFY(!FileAssociations::isLuminaProgId("Lumina.Unrelated"));
+        QVERIFY(!FileAssociations::isLuminaProgId(""));
+        QVERIFY(FileAssociations::isLuminaProgId("lumina.video.mp4"));
+        QVERIFY(FileAssociations::isLuminaProgId("Applications\\Lumina.exe"));
+        for (const auto &ext : FileAssociations::extensions())
+            QVERIFY(FileAssociations::isLuminaProgId(FileAssociations::progIdForExtension(ext)));
+    }
+
     void comparesSemanticVersions()
     {
         QCOMPARE(UpdateChecker::compareVersions("0.1.2", "0.1.2"), 0);

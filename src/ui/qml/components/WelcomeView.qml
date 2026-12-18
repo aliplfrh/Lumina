@@ -11,8 +11,6 @@ Item {
     property var recentFiles: []
     property string appVersion: ""
     property bool showDefaultBanner: false
-    property int pendingDefaultCount: 0
-    property bool defaultRegistered: false
 
     signal openFileRequested()
     signal openUrlRequested()
@@ -30,8 +28,8 @@ Item {
         anchors.fill: parent
         gradient: Gradient {
             orientation: Gradient.Vertical
-            GradientStop { position: 0.0; color: "#202126" }
-            GradientStop { position: 1.0; color: "#17171A" }
+            GradientStop { position: 0.0; color: "#25262b" }
+            GradientStop { position: 1.0; color: "#17181c" }
         }
     }
 
@@ -45,7 +43,7 @@ Item {
 
         RowLayout {
             anchors.fill: parent
-            spacing: Metrics.space6
+            spacing: 40
 
             // Left column: Brand identity + primary actions.
             ColumnLayout {
@@ -54,66 +52,51 @@ Item {
                 Layout.fillHeight: true
                 spacing: Metrics.space4
 
-                Item { Layout.fillHeight: true; visible: !root.compact }
+                Item { Layout.fillHeight: true }
 
                 // App icon + brand header
                 ColumnLayout {
-                    Layout.fillWidth: true
+                    Layout.fillWidth: false
+                    Layout.alignment: Qt.AlignHCenter
                     spacing: Metrics.space2
 
-                    RowLayout {
-                        Layout.alignment: root.compact ? Qt.AlignHCenter : Qt.AlignLeft
-                        spacing: Metrics.space3
+                    ColumnLayout {
+                        Layout.fillWidth: false
+                        Layout.alignment: Qt.AlignHCenter
+                        spacing: 6
 
                         Rectangle {
-                            width: 56
-                            height: 56
-                            radius: 14
-                            color: Theme.bgCard
-                            border.width: Metrics.hairline
-                            border.color: Qt.rgba(1, 1, 1, 0.12)
+                            Layout.alignment: Qt.AlignHCenter
+                            visible: root.height > 365
+                            implicitWidth: root.height > 465 ? 96 : 64
+                            implicitHeight: implicitWidth
+                            color: "transparent"
 
                             Image {
-                                anchors.centerIn: parent
-                                width: 40
-                                height: 40
+                                anchors.fill: parent
                                 source: "qrc:/branding/lumina.png"
-                                sourceSize: Qt.size(80, 80)
+                                sourceSize: Qt.size(192, 192)
                                 fillMode: Image.PreserveAspectFit
                                 smooth: true
                             }
                         }
 
                         ColumnLayout {
+                            Layout.alignment: Qt.AlignHCenter
                             spacing: 3
-                            RowLayout {
-                                spacing: Metrics.space2
                                 Text {
+                                    Layout.alignment: Qt.AlignHCenter
                                     text: qsTr("Lumina")
                                     color: Theme.textPrimary
-                                    font.pixelSize: 22
+                                    font.pixelSize: 30
+                                    font.letterSpacing: -0.9
                                     font.weight: Font.DemiBold
                                 }
-                                Rectangle {
-                                    visible: root.appVersion !== ""
-                                    implicitWidth: verText.implicitWidth + 12
-                                    implicitHeight: 18
-                                    radius: Metrics.radiusChip
-                                    color: Theme.bgControl
-                                    border.width: Metrics.hairline
-                                    border.color: Theme.stroke
-                                    Text {
-                                        id: verText
-                                        anchors.centerIn: parent
-                                        text: "v" + root.appVersion
-                                        color: Theme.textTertiary
-                                        font.pixelSize: Metrics.fontCaption
-                                    }
-                                }
-                            }
                             Text {
-                                text: qsTr("A quiet, fast media player")
-                                color: Theme.textTertiary
+                                Layout.alignment: Qt.AlignHCenter
+                                visible: root.appVersion !== "" && root.height > 330
+                                text: qsTr("Version %1").arg(root.appVersion)
+                                color: Theme.textSecondary
                                 font.pixelSize: Metrics.fontSmall
                             }
                         }
@@ -124,7 +107,8 @@ Item {
                 Controls.Button {
                     id: primaryOpenBtn
                     Layout.fillWidth: true
-                    implicitHeight: 38
+                    implicitHeight: 40
+                    horizontalPadding: 14
                     enabled: root.renderReady
                     focusPolicy: Qt.StrongFocus
                     Accessible.name: qsTr("Open File")
@@ -157,9 +141,12 @@ Item {
 
                     background: Rectangle {
                         radius: Metrics.radiusControl + 2
-                        color: Theme.accent
-                        border.width: primaryOpenBtn.visualFocus ? Metrics.focusRing : 0
-                        border.color: "#FFFFFF"
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: "#328cff" }
+                            GradientStop { position: 1; color: "#0967db" }
+                        }
+                        border.width: primaryOpenBtn.visualFocus ? Metrics.focusRing : 1
+                        border.color: primaryOpenBtn.visualFocus ? "#ffffff" : "#30ffffff"
                         Rectangle {
                             anchors.fill: parent
                             radius: parent.radius
@@ -233,7 +220,7 @@ Item {
 
                 // Compact drop hint when right panel is hidden
                 Text {
-                    visible: root.compact
+                    visible: root.compact && root.height > 400
                     Layout.alignment: Qt.AlignHCenter
                     text: root.draggingFile ? qsTr("Release to play") : qsTr("Or drop any video or audio file here")
                     color: root.draggingFile ? Theme.accent : Theme.textTertiary
@@ -248,8 +235,8 @@ Item {
                 visible: !root.compact
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                radius: Metrics.radiusPanel
-                color: root.draggingFile ? Qt.rgba(10 / 255, 132 / 255, 255 / 255, 0.08) : Theme.bgCard
+                radius: 18
+                color: root.draggingFile ? "#25364c" : "#0cffffff"
                 border.width: root.draggingFile ? 1.5 : Metrics.hairline
                 border.color: root.draggingFile ? Theme.accent : Theme.stroke
                 clip: true
@@ -274,9 +261,9 @@ Item {
                         }
                         Text {
                             Layout.fillWidth: true
-                            text: qsTr("Recent")
-                            color: Theme.textSecondary
-                            font.pixelSize: Metrics.fontBody
+                            text: qsTr("Recently Opened")
+                            color: Theme.textPrimary
+                            font.pixelSize: 14
                             font.weight: Font.DemiBold
                         }
                         Controls.ToolButton {
@@ -344,24 +331,18 @@ Item {
                                 Item {
                                     Layout.preferredWidth: 30
                                     Layout.preferredHeight: 30
-                                    FileIcon {
-                                        anchors.centerIn: parent
-                                        visible: !recentDelegate.modelData.isUrl
-                                        iconSize: 32
-                                        width: 28
-                                        height: 28
-                                        fileName: recentDelegate.modelData.title
-                                    }
                                     Rectangle {
                                         anchors.centerIn: parent
-                                        visible: !!recentDelegate.modelData.isUrl
-                                        width: 28
-                                        height: 28
-                                        radius: 6
-                                        color: Theme.bgControl
+                                        width: 30
+                                        height: 30
+                                        radius: 8
+                                        readonly property bool audio: /\.(mp3|m4a|flac|wav|aac|ogg|opus|wma)$/i.test(recentDelegate.modelData.title)
+                                        color: audio ? "#534059" : "#344766"
+                                        border.color: Theme.stroke
                                         Image {
                                             anchors.centerIn: parent
-                                            source: "qrc:/icons/globe.svg"
+                                            source: recentDelegate.modelData.isUrl ? "qrc:/icons/globe.svg"
+                                                    : parent.audio ? "qrc:/icons/audio.svg" : "qrc:/icons/video.svg"
                                             sourceSize: Qt.size(16, 16)
                                             width: 15
                                             height: 15
@@ -376,16 +357,18 @@ Item {
                                     Text {
                                         Layout.fillWidth: true
                                         text: recentDelegate.modelData.title
+                                        textFormat: Text.PlainText
                                         color: Theme.textPrimary
-                                        font.pixelSize: Metrics.fontBody
+                                        font.pixelSize: 13
                                         font.weight: Font.Medium
                                         elide: Text.ElideMiddle
                                     }
                                     Text {
                                         Layout.fillWidth: true
                                         text: recentDelegate.modelData.folder
-                                        color: Theme.textTertiary
-                                        font.pixelSize: Metrics.fontCaption
+                                        textFormat: Text.PlainText
+                                        color: Theme.textSecondary
+                                        font.pixelSize: 11
                                         elide: Text.ElideLeft
                                     }
                                 }
@@ -482,7 +465,7 @@ Item {
 
                         Text {
                             Layout.fillWidth: true
-                            text: root.draggingFile ? qsTr("Drop files to start playback") : qsTr("Drag & drop supported anywhere in this window")
+                            text: root.draggingFile ? qsTr("Release to play") : qsTr("Drop files anywhere")
                             color: root.draggingFile ? Theme.accent : Theme.textTertiary
                             font.pixelSize: Metrics.fontCaption
                             elide: Text.ElideRight
@@ -532,16 +515,16 @@ Item {
     // Subtle dismissible 1-click default-app banner at the bottom of the welcome screen.
     Rectangle {
         id: defaultBanner
-        visible: root.showDefaultBanner
+        visible: root.showDefaultBanner && root.height > 320
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Metrics.space4
         width: Math.min(parent.width - 48, root.compact ? 380 : 780)
         height: 46
         radius: Metrics.settingsCardRadius
-        color: Qt.rgba(10 / 255, 132 / 255, 255 / 255, 0.11)
+        color: Theme.bgCard
         border.width: Metrics.hairline
-        border.color: Qt.rgba(10 / 255, 132 / 255, 255 / 255, 0.30)
+        border.color: Theme.stroke
 
         RowLayout {
             anchors.fill: parent
@@ -561,9 +544,7 @@ Item {
                 spacing: 1
                 Text {
                     Layout.fillWidth: true
-                    text: root.defaultRegistered && root.pendingDefaultCount > 0
-                          ? qsTr("Make Lumina your default player (%1 format(s) still open in another app)").arg(root.pendingDefaultCount)
-                          : qsTr("Make Lumina your default media player")
+                    text: root.compact ? qsTr("Default player") : qsTr("Open media in Lumina by default")
                     color: Theme.textPrimary
                     font.pixelSize: Metrics.fontSmall
                     font.weight: Font.Medium
@@ -572,7 +553,7 @@ Item {
                 Text {
                     visible: !root.compact
                     Layout.fillWidth: true
-                    text: qsTr("Opens Windows Default apps directly on Lumina so you can confirm in one click.")
+                    text: qsTr("In Default apps, find Lumina and confirm each file type you want to change.")
                     color: Theme.textSecondary
                     font.pixelSize: Metrics.fontCaption
                     elide: Text.ElideRight
@@ -580,8 +561,7 @@ Item {
             }
 
             PushButton {
-                tone: "accent"
-                text: qsTr("Set as default")
+                text: root.compact ? qsTr("Set Up…") : qsTr("Open Default Apps…")
                 onClicked: root.setDefaultRequested()
             }
 

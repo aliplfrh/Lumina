@@ -61,7 +61,7 @@ UpdateChecker::UpdateChecker(const QString &currentVersion, QObject *parent)
     , m_currentVersion(currentVersion.isEmpty() ? QCoreApplication::applicationVersion() : currentVersion)
 {
     if (m_currentVersion.isEmpty())
-        m_currentVersion = QStringLiteral("0.1.3");
+        m_currentVersion = QStringLiteral("0.1.4");
 }
 
 QString UpdateChecker::latestUrl() const

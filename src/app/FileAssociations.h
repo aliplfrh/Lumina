@@ -45,19 +45,21 @@ public:
     static bool unregisterDefaults(QString *error = nullptr);
     static bool registerContextMenu(QString *error = nullptr);
     static bool unregisterContextMenu(QString *error = nullptr);
-    // Removes per-user choices that name an app which no longer exists; those
-    // make Windows show the "open with" prompt on every double-click.
-    static int repairDanglingChoices();
-    static void openDefaultAppsSettings();
+    static bool openDefaultAppsSettings();
+    static QStringList registeredTypes();
 
     // QML surface.
-    Q_INVOKABLE QStringList extensionsList() const { return extensions(); }
+    Q_INVOKABLE QStringList extensionsList() const { return registeredTypes(); }
     Q_INVOKABLE bool isRegistered() const { return registered(); }
     Q_INVOKABLE int pendingExtensionCount() const { return pendingCount(); }
     Q_INVOKABLE QStringList pendingExtensions() const { return pendingTypes(); }
     Q_INVOKABLE bool registerDefaultsNow() const { return registerDefaults(); }
     Q_INVOKABLE bool unregisterDefaultsNow() const { return unregisterDefaults(); }
-    Q_INVOKABLE void openDefaultAppsPage() const { openDefaultAppsSettings(); }
+    Q_INVOKABLE bool openDefaultAppsPage() const {
+        return (registered() || registerTypes(registeredTypes(), nullptr)) && openDefaultAppsSettings();
+    }
     Q_INVOKABLE QString appName() const { return friendlyName(); }
     Q_INVOKABLE int extensionCount() const { return extensions().size(); }
+private:
+    static bool registerTypes(const QStringList &types, QString *error);
 };

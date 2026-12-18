@@ -9,7 +9,7 @@ not an IINA port or an official IINA product.
 
 ## Download
 
-Download the **Windows installer** (`Lumina-0.1.3-Setup.exe`) or **portable ZIP**
+Download the **Windows installer** (`Lumina-0.1.4-Setup.exe`) or **portable ZIP**
 (`Lumina-portable.zip`) from [Releases](https://github.com/aliplfrh/Lumina/releases).
 Windows 10/11 x64 is supported. This is a **pre-release**: see
 [Known limitations](#known-limitations) before using it as your primary player.
@@ -34,7 +34,7 @@ file associations automatically. See [default-app.md](docs/default-app.md).
 - Single-instance mode with configurable replace/enqueue behavior for File Explorer opens.
 - Built-in GitHub Releases update checker in **Settings → General**.
 - Bundled macOS-style **Inter** UI typography (uses SF Pro automatically when installed locally).
-- Per-format Explorer document icons, category-based installer associations (Video / Audio / Playlists), Windows 11 one-click Default apps deep-link, and optional Explorer context menu.
+- Per-format Explorer document icons, category-based installer associations (Video / Audio / Playlists), a Windows 11 Default apps shortcut, and an optional Explorer context menu.
 - Per-user installer and a portable build.
 
 ## Build from source

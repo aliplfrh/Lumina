@@ -15,7 +15,7 @@ ApplicationWindow {
     width: 960
     height: 600
     minimumWidth: pipMode ? ScreenHints.minimumPipWidth : ScreenHints.minimumWidth
-    minimumHeight: pipMode ? ScreenHints.minimumPipHeight : ScreenHints.minimumHeight
+    minimumHeight: pipMode ? ScreenHints.minimumPipHeight : Player.hasMedia ? ScreenHints.minimumHeight : 360
     visible: false
     flags: Qt.Window | Qt.FramelessWindowHint
     color: Theme.windowBg
@@ -51,13 +51,13 @@ ApplicationWindow {
     property bool lockAspect: typeof Prefs !== "undefined" ? Prefs.lockAspect : UiSettings.lockAspect
     readonly property bool previewMode: typeof PreviewMode !== "undefined" && PreviewMode
     property int assocRefreshTick: 0
-    readonly property bool defaultRegistered: { assocRefreshTick; return typeof FileTypes !== "undefined" && FileTypes.isRegistered() }
-    readonly property int pendingDefaultCount: { assocRefreshTick; return typeof FileTypes !== "undefined" ? FileTypes.pendingExtensionCount() : 0 }
+    readonly property bool defaultRegistered: { assocRefreshTick; return !Player.hasMedia && typeof FileTypes !== "undefined" && FileTypes.isRegistered() }
+    readonly property int pendingDefaultCount: { assocRefreshTick; return defaultRegistered ? FileTypes.pendingExtensionCount() : 0 }
     readonly property bool showDefaultBanner: !previewMode && !smokeTest
                                               && typeof FileTypes !== "undefined"
                                               && !(typeof Prefs !== "undefined" && Prefs.defaultPromptDismissed)
                                               && (!defaultRegistered || pendingDefaultCount > 0)
-    onActiveChanged: if (active) assocRefreshTick++
+    onActiveChanged: if (active && !Player.hasMedia) assocRefreshTick++
     readonly property bool chromeDocked: dockTitleBar && !fullscreen && !pipMode
     readonly property int chromeHeight: chromeDocked ? Metrics.titleBarHeight : 0
     readonly property bool hasVideoSize: Player.videoWidth > 0 && Player.videoHeight > 0
@@ -382,9 +382,7 @@ ApplicationWindow {
         draggingFile: dropArea.containsDrag
         recentFiles: typeof Prefs !== "undefined" ? Prefs.recentFiles : []
         appVersion: typeof AppInfo !== "undefined" ? AppInfo.version : ""
-        showDefaultBanner: window.showDefaultBanner
-        defaultRegistered: window.defaultRegistered
-        pendingDefaultCount: window.pendingDefaultCount
+        showDefaultBanner: window.showDefaultBanner || window.previewMode
         onOpenFileRequested: fileDialog.open()
         onOpenUrlRequested: openUrlDialog.open()
         onOpenSettingsRequested: window.openSettings()
@@ -399,9 +397,8 @@ ApplicationWindow {
         }
         onSetDefaultRequested: {
             if (typeof FileTypes !== "undefined") {
-                if (!FileTypes.isRegistered())
-                    FileTypes.registerDefaultsNow()
-                FileTypes.openDefaultAppsPage()
+                if (window.previewMode || !FileTypes.openDefaultAppsPage())
+                    window.openSettings("utilities")
                 window.assocRefreshTick++
             }
         }
@@ -416,7 +413,7 @@ ApplicationWindow {
         y: 0
         width: parent.width
         height: Metrics.titleBarHeight
-        color: Player.hasMedia ? Theme.bgTitleBar : Theme.bgSidebar
+        color: Player.hasMedia ? Theme.bgTitleBar : "#25262b"
         opacity: window.chromeShown ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: window.chromeShown ? Metrics.fadeInMs : Metrics.fadeOutMs; easing.type: Easing.OutCubic } }
@@ -425,7 +422,7 @@ ApplicationWindow {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             height: Metrics.hairline
-            color: Theme.separator
+            color: Player.hasMedia ? Theme.separator : "transparent"
         }
         MouseArea {
             anchors.fill: parent
@@ -437,26 +434,25 @@ ApplicationWindow {
         }
         Row {
             id: trafficLights
-            x: 9
+            x: 10
             height: parent.height
-            spacing: 2
+            spacing: 0
+            HoverHandler { id: groupHover }
             Repeater {
                 model: [
-                    { name: qsTr("Close"), color: "#FF5F57", icon: "close" },
-                    { name: qsTr("Minimize"), color: "#FEBC2E", icon: "minus" },
-                    { name: qsTr("Fullscreen"), color: "#28C840", icon: "maximize" }
+                    { name: qsTr("Close"), color: "#FF5F57" },
+                    { name: qsTr("Minimize"), color: "#FEBC2E" },
+                    { name: window.fullscreen ? qsTr("Exit Full Screen") : qsTr("Enter Full Screen"), color: "#28C840" }
                 ]
                 delegate: ToolButton {
+                    id: light
                     required property var modelData
                     required property int index
                     width: 20
                     height: titleBar.height
                     padding: 0
-                    display: AbstractButton.IconOnly
-                    icon.source: "qrc:/icons/" + modelData.icon + ".svg"
-                    icon.width: 9
-                    icon.height: 9
-                    icon.color: hovered || visualFocus ? "#80141414" : "transparent"
+                    contentItem: Item {}
+                    focusPolicy: Qt.StrongFocus
                     Accessible.name: modelData.name
                     onClicked: {
                         if (index === 0) window.close()
@@ -469,10 +465,41 @@ ApplicationWindow {
                             width: 12
                             height: 12
                             radius: 6
-                            color: parent.parent.modelData.color
-                            border.width: 0.5
-                            border.color: "#40000000"
-                            opacity: window.active ? 1 : 0.65
+                            antialiasing: true
+                            color: light.down ? Qt.darker(light.modelData.color, 1.3)
+                                 : window.active || groupHover.hovered ? light.modelData.color : "#65656a"
+                            border.width: light.visualFocus ? 1 : 0
+                            border.color: "white"
+                            Canvas {
+                                anchors.fill: parent
+                                opacity: groupHover.hovered || light.visualFocus ? 1 : 0
+                                Behavior on opacity { NumberAnimation { duration: window.reduceEffects ? 0 : 85 } }
+                                property bool restore: window.fullscreen
+                                onRestoreChanged: requestPaint()
+                                onPaint: {
+                                    const c = getContext("2d")
+                                    c.clearRect(0, 0, 12, 12)
+                                    c.beginPath()
+                                    c.lineWidth = 1.4
+                                    c.lineCap = "round"
+                                    if (light.index === 0) {
+                                        c.strokeStyle = "#601510"
+                                        c.moveTo(3.6,3.6); c.lineTo(8.4,8.4)
+                                        c.moveTo(8.4,3.6); c.lineTo(3.6,8.4)
+                                        c.stroke()
+                                    } else if (light.index === 1) {
+                                        c.strokeStyle = "#744100"
+                                        c.moveTo(3,6); c.lineTo(9,6); c.stroke()
+                                    } else {
+                                        c.fillStyle = "#054d12"
+                                        const a = restore ? 5.5 : 3
+                                        const b = restore ? 2 : 7
+                                        c.moveTo(a,a); c.lineTo(a,b); c.lineTo(b,a)
+                                        c.moveTo(12-a,12-a); c.lineTo(12-a,12-b); c.lineTo(12-b,12-a)
+                                        c.fill()
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -493,6 +520,7 @@ ApplicationWindow {
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             text: Player.title || qsTr("Lumina")
+            visible: Player.hasMedia
             color: Theme.titleText
             font.pixelSize: 12
             font.weight: Font.DemiBold

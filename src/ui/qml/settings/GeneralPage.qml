@@ -6,10 +6,20 @@ import "../components"
 PrefPage {
     id: page
     property var prefs
+    signal defaultAppsRequested()
     title: qsTr("General")
 
     PrefSection {
         title: qsTr("When media is opened")
+        PrefRow {
+            label: qsTr("Default media player")
+            caption: qsTr("See which files open in Lumina and change Windows defaults.")
+            keywords: "default apps file types association windows"
+            PushButton {
+                text: qsTr("Manage File Types…")
+                onClicked: page.defaultAppsRequested()
+            }
+        }
         PrefRow {
             label: qsTr("Resume playback")
             caption: qsTr("Continue from where you stopped last time")

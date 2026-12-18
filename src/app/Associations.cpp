@@ -28,15 +28,16 @@ bool registerForCurrentUser(QTextStream &out, QTextStream &err,
         return false;
     }
     const int registeredCount = FileAssociations::extensionsForCategories(categories).size();
-    const int pending = FileAssociations::pendingCount();
+    const auto pendingTypes = FileAssociations::pendingTypes();
+    const auto pending = pendingTypes.size();
     out << "Registered Lumina for " << registeredCount << " file types";
     if (!categories.isEmpty())
         out << " (" << categories.join(", ") << ")";
     out << Qt::endl;
     out << "Executable: " << QDir::toNativeSeparators(exePath()) << Qt::endl;
     if (pending > 0) {
-        out << pending << " file type(s) still open with another app: "
-            << FileAssociations::pendingTypes().join(' ') << Qt::endl;
+        out << pending << " file type(s) not confirmed for Lumina: "
+            << pendingTypes.join(' ') << Qt::endl;
         out << "Windows only lets the user change those: Settings > Apps > "
                "Default apps > Lumina" << Qt::endl;
     }

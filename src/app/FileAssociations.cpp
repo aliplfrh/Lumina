@@ -190,12 +190,6 @@ QString appPathsKey()
                           "\\App Paths\\Lumina.exe");
 }
 
-QString userChoiceKey(const QString &ext)
-{
-    return QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion"
-                          "\\Explorer\\FileExts\\%1\\UserChoice").arg(ext);
-}
-
 QString fileExtsKey(const QString &suffix)
 {
     return QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion"
@@ -307,37 +301,7 @@ QString readString(const QString &key, const QString &name)
     return settings.value(name).toString();
 }
 
-/* True when the key exists but carries no ProgId value — the state Windows
-   leaves behind after an app is uninstalled. QSettings cannot distinguish
-   "key absent" from "value empty", so this asks the registry directly. */
-bool userChoiceIsEmpty(const QString &ext)
-{
-    HKEY handle = nullptr;
-    const auto subPath = FileAssociations::stripHkcuPrefix(userChoiceKey(ext)).toStdWString();
-    if (subPath.empty())
-        return false;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, subPath.c_str(), 0, KEY_READ, &handle) != ERROR_SUCCESS)
-        return false;
-    wchar_t buffer[512];
-    DWORD size = sizeof(buffer);
-    DWORD type = 0;
-    const auto status = RegQueryValueExW(handle, L"ProgId", nullptr, &type,
-                                         reinterpret_cast<LPBYTE>(buffer), &size);
-    RegCloseKey(handle);
-    if (status != ERROR_SUCCESS)
-        return true; // key present, no ProgId value
-    const QString progId = QString::fromWCharArray(buffer, static_cast<int>(size / sizeof(wchar_t)))
-                               .remove(QChar('\0'));
-    return progId.isEmpty();
-}
-
-/* Deleting a key only succeeds when Windows has not protected it. UserChoice
-   keys carry a deny-write ACE once the shell has blessed them, so this returns
-   whether the key is really gone.
-
-   RegDeleteTreeW removes the values and subkeys but deliberately leaves the
-   (now empty) key, so a second call to RegDeleteKeyW is required to finish the
-   job. */
+// Only for Lumina-owned registration keys.
 bool deleteKeyTree(const QString &key)
 {
     const auto subPath = FileAssociations::stripHkcuPrefix(key).toStdWString();
@@ -351,22 +315,6 @@ bool deleteKeyTree(const QString &key)
     if (handle)
         RegCloseKey(handle);
     return gone;
-}
-
-/* True when `progId` resolves to an actual open command, i.e. the app it names
-   is still installed. Used to detect choices that can never work. */
-bool progIdRegistered(const QString &progId)
-{
-    const QSettings command(classesKey(progId + QStringLiteral("\\shell\\open\\command")),
-                            QSettings::NativeFormat);
-    if (command.contains(QStringLiteral(".")))
-        return true;
-    // Also check HKCR/HKLM so system-wide apps (e.g. VLC, WMP) are not falsely
-    // treated as uninstalled when they only live in HKEY_CLASSES_ROOT.
-    const QSettings systemCmd(
-        QStringLiteral("HKEY_CLASSES_ROOT\\%1\\shell\\open\\command").arg(progId),
-        QSettings::NativeFormat);
-    return systemCmd.contains(QStringLiteral("."));
 }
 
 bool isWindows11OrLater()
@@ -446,8 +394,9 @@ QString FileAssociations::friendlyTypeNameForExtension(const QString &ext)
 
 bool FileAssociations::isLuminaProgId(const QString &progId)
 {
-    return progId == QString::fromLatin1(kProgId)
-        || progId.startsWith(QStringLiteral("Lumina."));
+    static const auto known = allKnownProgIds();
+    return known.contains(progId, Qt::CaseInsensitive)
+        || progId.compare("Applications\\Lumina.exe", Qt::CaseInsensitive) == 0;
 }
 
 QString FileAssociations::stripHkcuPrefix(const QString &key)
@@ -468,14 +417,38 @@ QUrl FileAssociations::settingsUrl()
                     .arg(QString::fromLatin1(kAppId)));
 }
 
+QStringList FileAssociations::registeredTypes()
+{
+#ifdef Q_OS_WIN
+    const QSettings types(capabilitiesKey("FileAssociations"), QSettings::NativeFormat);
+    QStringList selected;
+    for (const auto &ext : extensions())
+        if (isLuminaProgId(types.value(ext).toString()))
+            selected.append(ext);
+    if (!selected.isEmpty())
+        return selected;
+#endif
+    return extensions();
+}
+
 bool FileAssociations::registered()
 {
 #ifdef Q_OS_WIN
-    const QSettings progId(classesKey(QString::fromLatin1(kProgId)), QSettings::NativeFormat);
-    if (progId.allKeys().isEmpty())
+    if (readString("HKEY_CURRENT_USER\\Software\\RegisteredApplications", kAppId)
+            .compare("Software\\Lumina\\Capabilities", Qt::CaseInsensitive) != 0)
         return false;
-    const QSettings capabilities(capabilitiesKey(), QSettings::NativeFormat);
-    return !capabilities.allKeys().isEmpty();
+    const QSettings types(capabilitiesKey("FileAssociations"), QSettings::NativeFormat);
+    QSet<QString> checked;
+    for (const auto &ext : registeredTypes()) {
+        const auto id = types.value(ext).toString();
+        if (!isLuminaProgId(id))
+            return false;
+        if (!checked.contains(id) && readString(classesKey(id + "\\shell\\open\\command"), ".")
+                .compare(openCommand(), Qt::CaseInsensitive) != 0)
+            return false;
+        checked.insert(id);
+    }
+    return !checked.isEmpty();
 #else
     return false;
 #endif
@@ -483,61 +456,39 @@ bool FileAssociations::registered()
 
 int FileAssociations::pendingCount()
 {
-#ifdef Q_OS_WIN
-    int count = 0;
-    for (const auto &ext : extensions()) {
-        const QString current = readString(userChoiceKey(ext), QStringLiteral("ProgId"));
-        if (!current.isEmpty() && !isLuminaProgId(current))
-            ++count;
-    }
-    return count;
-#else
-    return 0;
-#endif
+    return int(pendingTypes().size());
 }
 
 QStringList FileAssociations::pendingTypes()
 {
     QStringList pending;
 #ifdef Q_OS_WIN
-    for (const auto &ext : extensions()) {
-        const QString current = readString(userChoiceKey(ext), QStringLiteral("ProgId"));
-        if (!current.isEmpty() && !isLuminaProgId(current))
+    // Ask the shell for the effective handler, including machine-wide defaults.
+    const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    IApplicationAssociationRegistration *api = nullptr;
+    CoCreateInstance(CLSID_ApplicationAssociationRegistration, nullptr,
+                     CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&api));
+    for (const auto &ext : registeredTypes()) {
+        PWSTR id = nullptr;
+        if (!api || FAILED(api->QueryCurrentDefault(ext.toStdWString().c_str(),
+                AT_FILEEXTENSION, AL_EFFECTIVE, &id)) || !id || !isLuminaProgId(QString::fromWCharArray(id)))
             pending.append(ext);
+        CoTaskMemFree(id);
     }
+    if (api)
+        api->Release();
+    if (SUCCEEDED(init))
+        CoUninitialize();
 #endif
     return pending;
 }
 
-int FileAssociations::repairDanglingChoices()
+bool FileAssociations::registerDefaults(QString *error, const QStringList &categories)
 {
-#ifdef Q_OS_WIN
-    // A UserChoice key with no ProgId, or one naming a ProgId that no longer
-    // exists, makes Windows show "How do you want to open this file?" forever.
-    // Removing it is safe: Windows then falls back to HKCU\Software\Classes.
-    int repaired = 0;
-    for (const auto &ext : extensions()) {
-        if (userChoiceIsEmpty(ext)) {
-            if (deleteKeyTree(userChoiceKey(ext)))
-                ++repaired;
-            continue;
-        }
-        const QSettings choice(userChoiceKey(ext), QSettings::NativeFormat);
-        const QString progId = choice.value(QStringLiteral("ProgId")).toString();
-        if (!progId.isEmpty() && !progIdRegistered(progId)) {
-            if (deleteKeyTree(userChoiceKey(ext)))
-                ++repaired;
-        }
-    }
-    if (repaired > 0)
-        SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
-    return repaired;
-#else
-    return 0;
-#endif
+    return registerTypes(extensionsForCategories(categories), error);
 }
 
-bool FileAssociations::registerDefaults(QString *error, const QStringList &categories)
+bool FileAssociations::registerTypes(const QStringList &types, QString *error)
 {
 #ifdef Q_OS_WIN
     const auto exe = executablePath();
@@ -546,7 +497,6 @@ bool FileAssociations::registerDefaults(QString *error, const QStringList &categ
             *error = QStringLiteral("Executable not found: %1").arg(exe);
         return false;
     }
-    const auto types = extensionsForCategories(categories);
     if (types.isEmpty()) {
         if (error)
             *error = QStringLiteral("No file types matched the requested categories.");
@@ -589,12 +539,9 @@ bool FileAssociations::registerDefaults(QString *error, const QStringList &categ
     writeString(capabilitiesKey(), QStringLiteral("ApplicationIcon"), appIconReference());
     writeValueMap(capabilitiesKey(QStringLiteral("FileAssociations")), capabilitiesMap);
 
-    // 4. Claim each extension where Windows still allows it. An existing
-    //    per-user choice (UserChoice) is protected by the OS; it is left alone
-    //    and reported by pendingTypes().
+    // Advertise availability. Windows alone decides the effective default.
     for (const auto &ext : types) {
         const QString pid = capabilitiesMap.value(ext);
-        writeString(classesKey(ext), QStringLiteral("."), pid);
         writeNone(classesKey(ext + QStringLiteral("\\OpenWithProgids")), pid);
         writeNone(fileExtsKey(ext + QStringLiteral("\\OpenWithProgids")), pid);
     }
@@ -604,15 +551,18 @@ bool FileAssociations::registerDefaults(QString *error, const QStringList &categ
     writeString(appPathsKey(), QStringLiteral("Path"),
                 QDir::toNativeSeparators(QFileInfo(exe).path()));
 
-    // 6. Clear choices that point at an app which is no longer installed.
-    repairDanglingChoices();
+    if (!registered() || registeredTypes() != types) {
+        if (error)
+            *error = tr("Windows could not register Lumina for the selected file types.");
+        return false;
+    }
 
     // Tell the shell to re-read associations so the new ProgIDs and icons
     // appear immediately instead of after the next sign-in.
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
     return true;
 #else
-    Q_UNUSED(categories);
+    Q_UNUSED(types);
     if (error)
         *error = QStringLiteral("File associations are only implemented on Windows.");
     return false;
@@ -665,7 +615,7 @@ bool FileAssociations::unregisterDefaults(QString *error)
     for (const auto &ext : extensions()) {
         const QString key = classesKey(ext);
         if (isLuminaProgId(readString(key, QStringLiteral("."))))
-            clearKey(key);
+            QSettings(key, QSettings::NativeFormat).remove(".");
         QSettings openWith(key + QStringLiteral("\\OpenWithProgids"),
                            QSettings::NativeFormat);
         for (const QString &pid : progIds)
@@ -699,40 +649,20 @@ bool FileAssociations::unregisterDefaults(QString *error)
 #endif
 }
 
-void FileAssociations::openDefaultAppsSettings()
+bool FileAssociations::openDefaultAppsSettings()
 {
 #ifdef Q_OS_WIN
-    // On Windows 11 (build 22000+), the official registeredAppUser deep-link
-    // jumps directly to Lumina's Default Apps page with its 1-click "Set default"
-    // button for all registered formats.
     if (isWindows11OrLater()) {
         const auto uri = settingsUrl().toString().toStdWString();
         const HINSTANCE res = ShellExecuteW(nullptr, L"open", uri.c_str(), nullptr, nullptr,
                                             SW_SHOWNORMAL);
         if (reinterpret_cast<INT_PTR>(res) > 32)
-            return;
+            return true;
     }
 
-    // Windows 10 (or deep-link fallback): use the legacy COM UI entry point.
-    HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    const bool ownsCom = SUCCEEDED(hr);
-    if (ownsCom || hr == RPC_E_CHANGED_MODE) {
-        IApplicationAssociationRegistrationUI *ui = nullptr;
-        hr = CoCreateInstance(CLSID_ApplicationAssociationRegistrationUI, nullptr,
-                              CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&ui));
-        if (SUCCEEDED(hr) && ui) {
-            const auto name = AppInfo::displayName().toStdWString();
-            const HRESULT launchResult = ui->LaunchAdvancedAssociationUI(name.c_str());
-            ui->Release();
-            if (ownsCom)
-                CoUninitialize();
-            if (SUCCEEDED(launchResult))
-                return;
-        }
-        if (ownsCom)
-            CoUninitialize();
-    }
-    ShellExecuteW(nullptr, L"open", L"ms-settings:defaultapps", nullptr, nullptr,
-                  SW_SHOWNORMAL);
+    return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", L"ms-settings:defaultapps",
+                                                   nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+#else
+    return false;
 #endif
 }

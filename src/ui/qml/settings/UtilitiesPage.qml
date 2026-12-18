@@ -14,15 +14,16 @@ PrefPage {
     readonly property bool hasFileTypes: typeof FileTypes !== "undefined"
     property int refreshTick: 0
     readonly property var allTypes: { refreshTick; return hasFileTypes ? FileTypes.extensionsList() : [] }
-    readonly property var pendingTypes: { refreshTick; return hasFileTypes ? FileTypes.pendingExtensions() : [] }
+    readonly property var pendingTypes: { refreshTick; return hasFileTypes && visible ? FileTypes.pendingExtensions() : [] }
     readonly property bool registered: { refreshTick; return hasFileTypes && FileTypes.isRegistered() }
     readonly property int ownedCount: allTypes.length - pendingTypes.length
     property bool showTypes: false
+    property string feedback: ""
 
     // Windows Settings changes defaults outside the app; re-read on return.
     Connections {
         target: Controls.ApplicationWindow.window
-        function onActiveChanged() { page.refreshTick++ }
+        function onActiveChanged() { if (target.active) page.refreshTick++ }
     }
 
     PrefSection {
@@ -31,24 +32,27 @@ PrefPage {
         PrefRow {
             label: page.registered
                    ? qsTr("Lumina opens %1 of %2 file types").arg(page.ownedCount).arg(page.allTypes.length)
-                   : qsTr("Lumina is not registered with Windows")
-            caption: page.pendingTypes.length > 0
-                     ? qsTr("Windows only lets you change defaults in its own Settings. Choose Lumina there once and every listed type follows.")
-                     : qsTr("Double-clicking any supported file plays it in Lumina.")
+                   : qsTr("Register this copy of Lumina with Windows")
+            caption: page.feedback || qsTr("In Default apps, find Lumina, select a file type such as .mp4, then choose Lumina and confirm. Repeat for other types.")
             keywords: "default app association file type open with"
             PushButton {
                 tone: page.pendingTypes.length > 0 ? "accent" : "normal"
-                text: qsTr("Open Windows Settings")
+                text: page.registered ? qsTr("Open Windows Settings") : qsTr("Register & Open Settings")
                 enabled: page.hasFileTypes
-                onClicked: FileTypes.openDefaultAppsPage()
+                onClicked: {
+                    if (typeof PreviewMode !== "undefined" && PreviewMode) return
+                    page.feedback = FileTypes.openDefaultAppsPage() ? ""
+                        : qsTr("Couldn’t open setup. Try Repair, then go to Windows Settings → Apps → Default apps.")
+                    page.refreshTick++
+                }
             }
         }
 
         PrefRow {
             label: qsTr("File types")
             caption: page.pendingTypes.length > 0
-                     ? qsTr("%1 still open with another app").arg(page.pendingTypes.length)
-                     : qsTr("All supported types open in Lumina")
+                     ? qsTr("%1 not confirmed for Lumina").arg(page.pendingTypes.length)
+                     : qsTr("All listed types open in Lumina")
             keywords: "extensions formats mkv mp4 mp3 flac"
             PushButton {
                 text: page.showTypes ? qsTr("Hide") : qsTr("Show all %1").arg(page.allTypes.length)
@@ -65,7 +69,7 @@ PrefPage {
                         Repeater {
                             model: [
                                 { text: qsTr("Opens in Lumina"), color: Theme.accent },
-                                { text: qsTr("Opens in another app"), color: Theme.warning }
+                                { text: qsTr("Other or unassigned"), color: Theme.warning }
                             ]
                             delegate: Row {
                                 required property var modelData
@@ -126,7 +130,13 @@ PrefPage {
             PushButton {
                 text: qsTr("Repair")
                 enabled: page.hasFileTypes
-                onClicked: { FileTypes.registerDefaultsNow(); page.refreshTick++ }
+                onClicked: {
+                    if (typeof PreviewMode !== "undefined" && PreviewMode) return
+                    page.feedback = FileTypes.registerDefaultsNow()
+                        ? qsTr("All formats registered. Choose your defaults in Windows Settings.")
+                        : qsTr("Registration failed. Run the Lumina installer again.")
+                    page.refreshTick++
+                }
             }
         }
     }

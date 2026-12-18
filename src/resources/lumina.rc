@@ -27,8 +27,8 @@
 120 ICON "icons/doc-ico/doc_list.ico"
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 0,1,3,0
- PRODUCTVERSION 0,1,3,0
+ FILEVERSION 0,1,4,0
+ PRODUCTVERSION 0,1,4,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS VOS_NT_WINDOWS32
@@ -41,12 +41,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Lumina"
             VALUE "FileDescription", "Lumina media player"
-            VALUE "FileVersion", "0.1.3.0"
+            VALUE "FileVersion", "0.1.4.0"
             VALUE "InternalName", "Lumina"
             VALUE "LegalCopyright", "Copyright (C) Lumina contributors"
             VALUE "OriginalFilename", "Lumina.exe"
             VALUE "ProductName", "Lumina"
-            VALUE "ProductVersion", "0.1.3.0"
+            VALUE "ProductVersion", "0.1.4.0"
         END
     END
     BLOCK "VarFileInfo"

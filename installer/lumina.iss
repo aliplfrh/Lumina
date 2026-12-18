@@ -13,7 +13,7 @@
   #define SourceDir ".."
 #endif
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.3"
+  #define MyAppVersion "0.1.4"
 #endif
 
 #define MyAppName "Lumina"
@@ -93,10 +93,9 @@ Filename: "{app}\{#MyAppExeName}"; Parameters: "--register-defaults --categories
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--register-context-menu"; \
   StatusMsg: "Adding File Explorer context menu..."; Flags: runhidden waituntilterminated; \
   Tasks: contextmenu
-; Windows protects existing per-extension UserChoice values. On Windows 11 this
-; deep-links straight to Default apps > Lumina with a one-click "Set default" button.
+; Windows controls confirmation for each file type.
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--set-defaults --categories={code:SelectedAssocCategories}"; \
-  Description: "Open Windows Default apps to finish setting Lumina as default (one click on Windows 11)"; \
+  Description: "Open Windows Default apps to choose file types for Lumina"; \
   Flags: postinstall skipifsilent; Check: HasSelectedAssocCategories
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; \
   Flags: nowait postinstall skipifsilent
@@ -120,8 +119,6 @@ begin
     Cats := Cats + 'audio,';
   if WizardIsTaskSelected('associations\playlist') then
     Cats := Cats + 'playlist,';
-  if (Cats = '') and WizardIsTaskSelected('associations') then
-    Cats := 'video,audio,playlist,';
   if (Length(Cats) > 0) and (Cats[Length(Cats)] = ',') then
     Delete(Cats, Length(Cats), 1);
   Result := Cats;
@@ -141,14 +138,11 @@ procedure InitializeWizard();
 begin
   AssocPage := CreateOutputMsgPage(wpSelectTasks,
     'Default media player',
-    'One click to finish in Windows Settings',
-    'Lumina registers every format category you selected along with per-format ' +
-    'Explorer icons. File types without a prior Windows default open in Lumina ' +
-    'immediately.' + #13#10#13#10 +
-    'For formats already assigned to another app, Windows requires your ' +
-    'confirmation. On the final page, keep "Open Windows Default apps" checked. ' +
-    'On Windows 11 this jumps straight to Lumina''s Default apps page — click ' +
-    '"Set default" at the top once to confirm all selected types.' + #13#10#13#10 +
+    'Finish in Windows Settings',
+    'Setup lists Lumina as an option for the categories you selected. ' +
+    'Keep "Open Windows Default apps" checked on the final page.' + #13#10#13#10 +
+    'Find Lumina in Default apps. For each file type you want to change, ' +
+    'select the current app, choose Lumina and confirm.' + #13#10#13#10 +
     'No administrator rights are needed: everything is stored for your user only.');
 end;
 

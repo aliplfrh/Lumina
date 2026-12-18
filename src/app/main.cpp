@@ -44,7 +44,7 @@ int main(int argc, char **argv)
     QGuiApplication app(argc, argv);
     QCoreApplication::setOrganizationName("Lumina");
     QCoreApplication::setApplicationName("Lumina");
-    QCoreApplication::setApplicationVersion("0.1.3");
+    QCoreApplication::setApplicationVersion("0.1.4");
     QGuiApplication::setApplicationDisplayName(AppInfo::displayName());
     QGuiApplication::setWindowIcon(QIcon(":/branding/lumina.png"));
     QCommandLineParser parser;
@@ -104,7 +104,7 @@ int main(int argc, char **argv)
             if (parser.isSet("register-defaults") || parser.isSet("set-defaults")) {
                 ok = Associations::registerForCurrentUser(out, err, cats);
                 if (ok && parser.isSet("set-defaults"))
-                    FileAssociations::openDefaultAppsSettings();
+                    ok = FileAssociations::openDefaultAppsSettings();
             }
             if (ok && parser.isSet("register-context-menu"))
                 ok = Associations::registerContextMenu(out, err);

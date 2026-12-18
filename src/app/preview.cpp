@@ -29,7 +29,7 @@ int main(int argc, char **argv)
     QGuiApplication app(argc, argv);
     QCoreApplication::setOrganizationName("Lumina");
     QCoreApplication::setApplicationName("Lumina UI preview");
-    QCoreApplication::setApplicationVersion("0.1.3");
+    QCoreApplication::setApplicationVersion("0.1.4");
     AppInfo::initUiFont();
     QCommandLineParser parser;
     parser.addHelpOption();
@@ -47,7 +47,8 @@ int main(int argc, char **argv)
     const int height = sizeParts.size() == 2 ? sizeParts.at(1).toInt() : 720;
 
     PlayerState player;
-    player.setPreviewHasMedia(true);
+    const bool welcome = qmlFile == "qrc:/preview/Welcome.qml";
+    player.setPreviewHasMedia(!welcome);
     player.setPreviewTitle("globe.mp4");
     player.setPreviewDuration(31);
     player.setPreviewPosition(8);
@@ -81,6 +82,11 @@ int main(int argc, char **argv)
     player.setPreviewTracks(tracks);
 
     Preferences prefs(nullptr, QString(), true);
+    if (welcome) {
+        prefs.addRecentFile("C:/Music/Concert.flac");
+        prefs.addRecentFile("C:/Videos/City at night.mkv");
+        prefs.addRecentFile("C:/Videos/Coastline.mp4");
+    }
     player.setPreferences(&prefs);
     WindowChrome chrome;
     AppInfo appInfo;
