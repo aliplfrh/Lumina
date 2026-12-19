@@ -37,6 +37,7 @@ QtObject {
 
     // Window and chrome.
     readonly property int titleBarHeight: 32
+    readonly property int dockedOscHeight: 56
     readonly property int minWindowWidth: 320
     readonly property int minWindowHeight: 180
     readonly property int windowRadius: 14

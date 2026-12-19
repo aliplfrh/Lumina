@@ -35,6 +35,7 @@ class Preferences : public QObject
     Q_PROPERTY(bool lockAspect READ lockAspect WRITE setLockAspect NOTIFY lockAspectChanged)
     Q_PROPERTY(bool stayOnTop READ stayOnTop WRITE setStayOnTop NOTIFY stayOnTopChanged)
     Q_PROPERTY(QString oscPosition READ oscPosition WRITE setOscPosition NOTIFY oscPositionChanged)
+    Q_PROPERTY(bool autoMusicMode READ autoMusicMode WRITE setAutoMusicMode NOTIFY autoMusicModeChanged)
     Q_PROPERTY(double autoHideSeconds READ autoHideSeconds WRITE setAutoHideSeconds NOTIFY autoHideSecondsChanged)
     Q_PROPERTY(bool showRemaining READ showRemaining WRITE setShowRemaining NOTIFY showRemainingChanged)
     Q_PROPERTY(bool blurBackground READ blurBackground WRITE setBlurBackground NOTIFY blurBackgroundChanged)
@@ -127,6 +128,8 @@ public:
     void setStayOnTop(bool v);
     QString oscPosition() const { return m_oscPosition; }
     void setOscPosition(const QString &v);
+    bool autoMusicMode() const { return m_autoMusicMode; }
+    void setAutoMusicMode(bool v);
     double autoHideSeconds() const { return m_autoHideSeconds; }
     void setAutoHideSeconds(double v);
     bool showRemaining() const { return m_showRemaining; }
@@ -241,6 +244,7 @@ signals:
     void lockAspectChanged();
     void stayOnTopChanged();
     void oscPositionChanged();
+    void autoMusicModeChanged();
     void autoHideSecondsChanged();
     void showRemainingChanged();
     void blurBackgroundChanged();
@@ -310,6 +314,7 @@ private:
     bool m_lockAspect = true;
     bool m_stayOnTop = false;
     QString m_oscPosition = QStringLiteral("bottom");
+    bool m_autoMusicMode = true;
     double m_autoHideSeconds = 1.5;
     bool m_showRemaining = false;
     bool m_blurBackground = true;

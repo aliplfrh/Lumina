@@ -1,6 +1,6 @@
 # UI status
 
-Updated: 2026-12-07
+Updated: 2026-12-19
 
 Reference captures: **none supplied**. Every surface below is built from the
 written specification and marked `UNVERIFIED`. Place captures in `reference/`
@@ -13,14 +13,14 @@ outside budget, `UNVERIFIED` = no reference capture, `STUB` = placeholder only.
 | # | Surface | Milestone | Status | Notes |
 | --- | --- | --- | --- | --- |
 | S1 | Main player window | U1 | UNVERIFIED | Built; opens at the video aspect, 80% budget, centred (tests/geometry.ps1). Needs reference. |
-| S2 | OSC variants | U1 | UNVERIFIED | Floating bottom and top built; docked bar pending. |
+| S2 | OSC variants | U1 | UNVERIFIED | Floating bottom/top and a persistent 56 px bottom dock. |
 | S3 | Welcome window | U3 | UNVERIFIED | Built and previewed. |
 | S4a | Playlist / Chapters sidebar | U2 | UNVERIFIED | Built; keyboard and resize QA pending. |
 | S4b | Playback quick-settings sidebar | U2 | UNVERIFIED | Live video/audio/subtitle adjustments built; player gear opens the full Settings window. |
 | S4c | Layout pane | U2 | UNVERIFIED | Built; native title-bar mode pending. |
 | S4d | Plugins pane | U2 | STUB | P2 placeholder. |
-| S5 | Music Mode / mini player | U5 | UNVERIFIED | Music-mode window built; auto-switch and mini player pending. |
-| S6 | Picture-in-Picture | U5 | UNVERIFIED | Pending. |
+| S5 | Music Mode / mini player | U5 | UNVERIFIED | Automatic audio switching, manual toggle, artwork, playlist and compact controls. |
+| S6 | Picture-in-Picture | U5 | UNVERIFIED | Toggle with P; hides the dock. |
 | S7 | Settings window | U4 | UNVERIFIED | Ten pages built with live preferences and search; visual comparison to references pending. |
 | S8 | Playback History | U6 | UNVERIFIED | Built and previewed. |
 | S9 | Inspector | U6 | UNVERIFIED | Built and previewed. |
@@ -43,8 +43,7 @@ Open questions from the PRD that need a product-owner decision:
 
 1. Reference screenshots for all surfaces listed in section 9.
 2. Native Windows title bar vs. the transparent full-window title bar as default.
-   Current build uses custom chrome with Windows-style caption buttons on the
-   right; a native-title-bar mode is still to be added.
+   Current build uses custom chrome with traffic lights; a native title bar is pending.
 3. Light appearance in v1 or v2. Tokens are swappable but only dark is built.
 4. Original app name and logo direction.
 5. Languages beyond English and Indonesian.

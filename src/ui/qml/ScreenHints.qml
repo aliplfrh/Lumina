@@ -30,10 +30,10 @@ QtObject {
         return Qt.size(width, height)
     }
 
-    /* Full window size: the video area plus whatever chrome the shell draws
-       above it. `chromeHeight` is 0 when the title bar overlays the video. */
+    /* Reserve docked controls inside the full window's work-area budget. */
     function windowSizeFor(videoWidth, videoHeight, workWidth, workHeight, chromeHeight, ratio) {
-        const fit = videoFitSize(videoWidth, videoHeight, workWidth, workHeight, ratio)
+        const fit = videoFitSize(videoWidth, videoHeight, workWidth,
+                                 workHeight - (chromeHeight || 0) / (ratio || 0.8), ratio)
         return Qt.size(fit.width, fit.height + (chromeHeight || 0))
     }
 

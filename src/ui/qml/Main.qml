@@ -36,11 +36,13 @@ ApplicationWindow {
     property bool stayOnTop: typeof Prefs !== "undefined" ? Prefs.stayOnTop : false
     property bool controlsAwake: false
     property bool pipMode: false
+    readonly property bool musicMode: musicModeWindow.visible
     property bool dockTitleBar: false
     property bool edgeToEdge: true
     property bool reduceEffects: typeof Prefs !== "undefined" ? Prefs.reduceEffects : false
-    property bool dockOSC: false
-    property string oscPosition: typeof Prefs !== "undefined" ? Prefs.oscPosition : "bottom"
+    readonly property bool dockOSC: typeof Prefs !== "undefined" && Prefs.oscPosition === "docked"
+    readonly property string oscPosition: typeof Prefs !== "undefined" ? Prefs.oscPosition : "bottom"
+    readonly property bool dockedBarVisible: dockOSC && Player.hasMedia && !pipMode
     property string osdKind: "info"
     property string osdText: ""
     property real osdValue: -1
@@ -59,7 +61,8 @@ ApplicationWindow {
                                               && (!defaultRegistered || pendingDefaultCount > 0)
     onActiveChanged: if (active && !Player.hasMedia) assocRefreshTick++
     readonly property bool chromeDocked: dockTitleBar && !fullscreen && !pipMode
-    readonly property int chromeHeight: chromeDocked ? Metrics.titleBarHeight : 0
+    readonly property int topInset: chromeDocked ? Metrics.titleBarHeight : 0
+    readonly property int chromeHeight: topInset + (dockedBarVisible ? Metrics.dockedOscHeight : 0)
     readonly property bool hasVideoSize: Player.videoWidth > 0 && Player.videoHeight > 0
     property string toastText: ""
     property string lastPath: ""
@@ -79,6 +82,53 @@ ApplicationWindow {
 
     function openSettings(pageKey) {
         settingsWindow.showPage(pageKey || "general")
+    }
+
+    function activatePlayer() {
+        const playerWindow = musicMode ? musicModeWindow : window
+        if (playerWindow.visibility === Window.Minimized)
+            playerWindow.showNormal()
+        playerWindow.raise()
+        playerWindow.requestActivate()
+    }
+
+    function setMusicMode(enabled) {
+        if (enabled === musicMode)
+            return
+        // Keep the existing decoder and renderer. Show the destination before
+        // hiding the other window, including when leaving the compact player.
+        if (enabled) {
+            if (pipMode) togglePip()
+            if (fullscreen) showNormal()
+            pendingFit = false
+            fitWatch.stop()
+            resizeAnim.cancel()
+            musicModeWindow.showNormal()
+            window.hide()
+        } else {
+            window.show()
+            musicModeWindow.hide()
+            revealControls()
+        }
+        activatePlayer()
+    }
+
+    function mediaLoaded() {
+        if (Player.audioOnly) {
+            if (Prefs.autoMusicMode)
+                setMusicMode(true)
+        } else if (musicMode) {
+            setMusicMode(false)
+            pendingFit = true
+        }
+    }
+
+    Connections {
+        target: Prefs
+        function onAutoMusicModeChanged() {
+            if (Player.audioOnly)
+                window.setMusicMode(Prefs.autoMusicMode)
+        }
     }
 
     function revealControls() {
@@ -125,8 +175,8 @@ ApplicationWindow {
             const w = Math.max(ScreenHints.minimumWidth,
                                Math.round(area.width * UiSettings.fitRatio))
             const h = Math.max(ScreenHints.minimumHeight + chromeHeight,
-                               Math.round((area.height - chromeHeight) * UiSettings.fitRatio))
-            applyWindowGeometry(w, h + chromeHeight, area)
+                               Math.round(area.height * UiSettings.fitRatio))
+            applyWindowGeometry(w, h, area)
             return
         }
         if (!hasVideoSize)
@@ -144,8 +194,8 @@ ApplicationWindow {
         const area = screenWorkArea()
         if (factor <= 0) {
             const w = Math.round(area.width * UiSettings.fitRatio)
-            const h = Math.round((area.height - chromeHeight) * UiSettings.fitRatio)
-            applyWindowGeometry(w, h + chromeHeight, area)
+            const h = Math.round(area.height * UiSettings.fitRatio)
+            applyWindowGeometry(w, h, area)
             return
         }
         const vw = hasVideoSize ? Player.videoWidth : 960
@@ -172,13 +222,21 @@ ApplicationWindow {
         target: Player
         function onVideoSizeChanged() {
             window.syncAspectLock()
-            if (window.pendingFit) {
+            if (window.pendingFit && window.hasVideoSize && !Player.audioOnly) {
                 window.pendingFit = false
                 fitWatch.stop()
                 window.fitWindowToVideo()
             }
         }
-        function onHasMediaChanged() { if (Player.hasMedia) window.controlsAwake = false }
+        function onHasMediaChanged() {
+            if (Player.hasMedia)
+                window.controlsAwake = false
+            else if (window.musicMode)
+                window.setMusicMode(false)
+        }
+        function onErrorChanged() {
+            if (Player.error && window.musicMode) window.setMusicMode(false)
+        }
     }
 
     /* The fit-on-open wait: dwidth/dheight arrive asynchronously after load and
@@ -314,9 +372,9 @@ ApplicationWindow {
     VideoSurface {
         id: video
         x: 0
-        y: window.chromeHeight
+        y: window.topInset
         width: parent.width
-        height: Math.max(1, parent.height - y)
+        height: Math.max(1, parent.height - y - (window.dockedBarVisible ? dockedOSC.height : 0))
     }
     MouseArea {
         anchors.fill: video
@@ -551,6 +609,11 @@ ApplicationWindow {
         edge: "right"
         opened: window.rightPanelOpen
         currentIndex: window.rightPanelIndex
+        height: Math.max(0, window.height - y
+                         - (window.dockedBarVisible
+                            ? dockedOSC.height
+                            : (!window.dockOSC && window.controlsShown && !window.pipMode
+                               ? Metrics.oscHeight + Metrics.oscBottomMargin : 0)))
         onCurrentIndexChanged: window.rightPanelIndex = currentIndex
         mainWindow: window
         tabs: [
@@ -565,6 +628,11 @@ ApplicationWindow {
         id: leftSidebar
         edge: "left"
         opened: window.leftPanelOpen
+        height: Math.max(0, window.height - y
+                         - (window.dockedBarVisible
+                            ? dockedOSC.height
+                            : (!window.dockOSC && window.controlsShown && !window.pipMode
+                               ? Metrics.oscHeight + Metrics.oscBottomMargin : 0)))
         mainWindow: window
         tabs: [
             { label: qsTr("Playlist"), glyph: "playlist", panel: window.playlistPanel },
@@ -584,7 +652,7 @@ ApplicationWindow {
         blurEnabled: window.blurEnabled && !window.reduceEffects
         fullscreen: window.fullscreen
         showRemaining: typeof Prefs !== "undefined" ? Prefs.showRemaining : false
-        opacity: window.controlsShown && Player.hasMedia && !window.pipMode ? 1 : 0
+        opacity: window.controlsShown && Player.hasMedia && !window.pipMode && !window.dockOSC ? 1 : 0
         visible: opacity > 0
         enabled: opacity > 0.1
         Behavior on opacity { NumberAnimation { duration: window.controlsShown ? Metrics.fadeInMs : Metrics.fadeOutMs; easing.type: Easing.OutCubic } }
@@ -597,6 +665,21 @@ ApplicationWindow {
             if (!hovered && !interacting && Player.hasMedia && !Player.paused)
                 autoHide.restart()
         }
+    }
+    DockedOSC {
+        id: dockedOSC
+        x: 0
+        y: window.height - height
+        width: window.width
+        fullscreen: window.fullscreen
+        showRemaining: typeof Prefs !== "undefined" ? Prefs.showRemaining : false
+        visible: window.dockedBarVisible
+        enabled: visible
+        onFullscreenRequested: window.toggleFullscreen()
+        onPipRequested: window.togglePip()
+        onTracksRequested: tracksMenu.open()
+        onPlaylistRequested: window.showRightPanel(0)
+        onSettingsRequested: window.openSettings()
     }
 
     Rectangle {
@@ -629,8 +712,10 @@ ApplicationWindow {
 
     DarkMenu {
         id: settingsMenu
-        x: Math.min(window.width - width - 12, osc.x + osc.width - width)
-        y: Math.max(Metrics.titleBarHeight + 8, osc.y - height - 8)
+        x: Math.min(window.width - width - 12,
+                    window.dockOSC ? dockedOSC.x + dockedOSC.width - width : osc.x + osc.width - width)
+        y: Math.max(Metrics.titleBarHeight + 8,
+                    window.dockOSC ? dockedOSC.y - height - 8 : osc.y - height - 8)
         MenuItem { text: qsTr("Open file…"); onTriggered: fileDialog.open() }
         MenuSeparator {}
         DarkMenu {
@@ -668,11 +753,18 @@ ApplicationWindow {
         MenuSeparator {}
         MenuItem { text: qsTr("Picture in picture"); onTriggered: window.togglePip() }
         MenuItem { text: qsTr("Fullscreen"); onTriggered: window.toggleFullscreen() }
+        MenuItem {
+            text: window.musicMode ? qsTr("Exit Music Mode") : qsTr("Enter Music Mode")
+            enabled: Player.hasMedia
+            onTriggered: window.setMusicMode(!window.musicMode)
+        }
     }
     DarkMenu {
         id: tracksMenu
-        x: Math.min(window.width - width - 12, osc.x + osc.width - width)
-        y: Math.max(Metrics.titleBarHeight + 8, osc.y - height - 8)
+        x: Math.min(window.width - width - 12,
+                    window.dockOSC ? dockedOSC.x + dockedOSC.width - width : osc.x + osc.width - width)
+        y: Math.max(Metrics.titleBarHeight + 8,
+                    window.dockOSC ? dockedOSC.y - height - 8 : osc.y - height - 8)
         MenuItem { text: qsTr("AUDIO & SUBTITLES"); enabled: false; font.pixelSize: 10 }
         Instantiator {
             model: Player.tracks.filter(function(track) { return track.type === "audio" || track.type === "sub" })
@@ -776,7 +868,7 @@ ApplicationWindow {
         id: settingsWindow
         visible: false
         mainWindow: window
-        transientParent: window
+        transientParent: window.musicMode ? musicModeWindow : window
     }
     HistoryWindow {
         id: historyWindow
@@ -790,13 +882,19 @@ ApplicationWindow {
     }
     MusicModeWindow {
         id: musicModeWindow
+        objectName: "musicWindow"
         visible: false
-        transientParent: window
+        transientParent: null
+        onExitRequested: window.setMusicMode(false)
+        onSettingsRequested: window.openSettings()
+        onOpenRequested: fileDialog.open()
+        onFilesDropped: paths => window.openMedia(paths)
     }
 
     FileDialog {
         id: fileDialog
-        title: qsTr("Open a video")
+        parentWindow: window.musicMode ? musicModeWindow : window
+        title: qsTr("Open media")
         fileMode: FileDialog.OpenFiles
         onAccepted: window.openMedia(selectedFiles)
     }
@@ -834,5 +932,5 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+P"; onActivated: window.openSettings() }
     Shortcut { sequence: "Ctrl+I"; onActivated: inspectorWindow.show() }
     Shortcut { sequence: "Ctrl+Y"; onActivated: historyWindow.show() }
-    Shortcut { sequence: "Ctrl+Shift+M"; onActivated: musicModeWindow.show() }
+    Shortcut { sequence: "Ctrl+Shift+M"; enabled: Player.hasMedia; onActivated: window.setMusicMode(!window.musicMode) }
 }

@@ -19,7 +19,7 @@ public:
     Q_INVOKABLE QRectF workArea(QQuickWindow *window) const;
     // Locks the window to the video aspect while the user drags an edge.
     // videoWidth/videoHeight are mpv's display size; chromeHeight is the part
-    // of the window that is not video (a docked title bar). Zero size unlocks.
+    // of the window reserved for docked controls and title bar. Zero size unlocks.
     Q_INVOKABLE void setAspectLock(bool locked, int videoWidth, int videoHeight,
                                    int chromeHeight);
 

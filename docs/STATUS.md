@@ -1,75 +1,58 @@
 # Lumina status
 
-Updated: 2026-12-05
+Updated: 2026-12-19
 
-## M0 — PASS (development workstation)
+The latest published build is [v0.1.4 (pre-release)](https://github.com/aliplfrh/Lumina/releases/tag/v0.1.4).
+The controller and Music Mode changes below are in the development build.
 
-- C++20 / Qt 6.8.3 / CMake / MSVC / libmpv spike builds successfully.
-- Live video and rounded translucent blur render together at approximately
-  60 fps; no dropped frames or render errors in the recorded probe.
-- Observed properties, async command errors, pause/seek/resume and teardown
-  verified. Six Qt Test behavior cases pass.
-- Local runnable: `build/lumina-spike.exe`.
-- Results, instructions, limitations: [spikes.md](spikes.md).
-- Milestone tag: `m0`.
+## Player controls and Music Mode
 
-## Requirement traceability
+- **OSC (S2):** Settings → Interface → On-screen controller → Position
+  offers Bottom (default), Top and Docked. The 56 px dock stays visible
+  below the video and hides in PiP. Auto-hide applies to floating controls.
+- **Music Mode (S5):** audio opens in a separate player by default. Disable
+  **Switch to Music Mode** under Settings → Interface to keep the main
+  window. Video restores the main window. `Ctrl+Shift+M` switches manually.
+- **Mini player:** collapse the artwork and close the playlist drawer to
+  keep the title and playback controls. This shares playback with the full
+  window. `P` activates the separate video Picture-in-Picture mode.
 
-- **FR-PLAY-1:** CLI and file-dialog opening exercised by the spike; other
-  opening paths are M1 work.
-- **FR-PLAY-2:** pause/resume/exact seek exercised; full playback controls
-  remain M1 work.
-- **FR-PLAY-3:** `auto-safe` selected hardware NVDEC locally; D3D11-specific
-  behavior and settings are not yet verified.
-- **FR-OSC-1:** video/blur compositing proven; final OSC layout is M2 work.
-- **NFR-1:** local 720p60 probe passed; full 4K60 target remains unverified.
-- **NFR-2:** quarter-resolution blur implemented; GPU-only 2 ms target
-  remains unmeasured.
-- **NFR-9:** final MSVC `/W4` compile had no first-party warnings;
-  clang-tidy baseline remains unverified.
+## Current application
 
-No complete P0 functional requirement is claimed from the M0 spike alone.
-
-## UI track preview
-
-- U0 design system, gallery, and reusable components are built and previewed.
-- U1 main player window, OSC, OSD, toast, spinner, and error dialog are built.
-- U2 sidebars for playlist/chapters, quick settings, layout, and plugin stub are
-  built.
-- U3 welcome, Open URL, and Jump-to previews are built; menus are partial.
-- U4 settings window has General/Interface/Playback/Subtitles tabs wired.
-- U5 music-mode window and PiP behaviour are built; auto-switch is pending.
-- U6 history, inspector, and dialog previews are built; log viewer and filter
-  presets are stubs.
-- No reference captures were supplied, so all surfaces are UNVERIFIED and no
-  pixel-diff numbers are reported. See [ui-status.md](ui-status.md).
-
-## Packaging and default-app registration
-
-- `scripts\build-installer.ps1` produces `dist\Lumina-0.1.0-Setup.exe`
-  (per-user Inno Setup install, no admin prompt) and `dist\Lumina-portable.zip`.
-- The app mark is compiled into the executable (`src/resources/lumina.rc`), so
-  Explorer, the taskbar and the installer all show it; version resource is set.
-- File associations live in the executable: `Lumina.exe --register-defaults`
-  claims 61 formats for the current user, `--unregister-defaults` undoes it,
-  `--list-types` prints them. The list is
-  `src/resources/file-associations.txt`, compiled into the binary.
-- Windows protects a format the user has already chosen (`UserChoice` hash).
-  Lumina never forges it: Settings > Default apps shows the live count and opens
-  the one page where the user confirms. Details:
+- C++20, Qt Quick 6.8.3, MSVC 2022 x64 and libmpv. The application and
+  preview executables are `build\Lumina.exe` and `build\LuminaPreview.exe`.
+  The original rendering probe is documented in [spikes.md](spikes.md).
+- Welcome and Recent Files, file/URL opening, drag and drop, playlist,
+  audio and subtitle selection, keyboard controls, fullscreen and OSD
+  are available. The player remembers volume, starts at zero by default,
+  and rewinds and pauses at the end. Resume is optional.
+- Settings has ten searchable pages. General includes single-instance
+  replace/enqueue behavior, a manual update check and **Manage File Types**.
+  The per-user installer offers format categories and optional Explorer
+  integration. Windows asks the user to confirm default handlers; see
   [default-app.md](default-app.md).
+- Video opens centered within an 80% work-area budget. Native aspect
+  locking applies to the video window only. See [window-sizing.md](window-sizing.md).
 
-## Window sizing
+## Verification and gaps
 
-- Opens at the video's own aspect, scaled to fit 80% of the screen work area,
-  centred; 320x180 minimum; optional 180 ms animated resize.
-- Aspect-locked native resizing via `WM_SIZING`; the maths is in
-  `src/app/ResizeGeometry.h` and unit tested (`resize-geometry`).
-- `tests/geometry.ps1` opens landscape, portrait, scope and square clips and
-  asserts the ratio, the 80% budget and the centring.
-- Details: [window-sizing.md](window-sizing.md).
+Run `powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Test`
+on a Windows desktop with Qt, MSVC, the libmpv SDK and FFmpeg available.
+This builds the app, runs CTest, probes playback and rendering, checks
+window geometry, and exercises audio and video in `tests/player-modes.ps1`.
+The probes use temporary preferences.
 
-## Remaining milestones
+Local results on 2026-12-19:
 
-M1 core playback, M2 OSC, M3 input/playlist/tracks, M4 persistence/settings,
-M5 Windows integration, M6 advanced features, M7 packaging: **not started**.
+- All four CTest suites passed. The 720p60 playback probe measured
+  59.68 video frames/s with NVDEC, zero dropped frames and zero render errors.
+- Five geometry cases passed, including portrait video above a 56 px dock.
+- Five media cases passed: FLAC without artwork, embedded FLAC cover,
+  sibling `cover.jpg`, video with audio, and an audio-to-video playlist change.
+- Visual checks covered the 340 × 120 mini player and the dock at 320 and
+  850 px wide. Keyboard and pointer interactions still need a full manual pass.
+
+No reference images have been supplied for pixel comparisons. See
+[ui-status.md](ui-status.md) for individual surfaces and remaining work,
+including plugins, log viewer and advanced filters. The original 720p60
+probe does not establish performance at 4K60.

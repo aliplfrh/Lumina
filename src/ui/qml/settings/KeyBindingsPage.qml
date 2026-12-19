@@ -116,8 +116,8 @@ PrefPage {
         }
         PrefRow {
             label: qsTr("Open URL")
-            keywords: "ctrl+l open url stream network link"
-            KeyCap { keyText: "Ctrl+L" }
+            keywords: "ctrl+u open url stream network link"
+            KeyCap { keyText: "Ctrl+U" }
         }
     }
 
@@ -135,14 +135,19 @@ PrefPage {
             KeyCap { keyText: "P" }
         }
         PrefRow {
+            label: qsTr("Toggle Music Mode")
+            keywords: "music mode mini player audio ctrl+shift+m"
+            KeyCap { keyText: "Ctrl+Shift+M" }
+        }
+        PrefRow {
             label: qsTr("Toggle always on top")
             keywords: "t stay on top float pin"
             KeyCap { keyText: "T" }
         }
         PrefRow {
             label: qsTr("Toggle playlist")
-            keywords: "ctrl+p playlist sidebar queue"
-            KeyCap { keyText: "Ctrl+P" }
+            keywords: "ctrl+l playlist sidebar queue"
+            KeyCap { keyText: "Ctrl+L" }
         }
         PrefRow {
             label: qsTr("Quick video & audio settings")

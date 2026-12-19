@@ -6,6 +6,7 @@ Slider {
     id: control
     implicitWidth: 64
     implicitHeight: 32
+    focusPolicy: Qt.StrongFocus
     from: 0
     to: typeof Prefs !== "undefined" ? Prefs.maxVolume : 100
     stepSize: 1

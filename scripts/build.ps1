@@ -44,4 +44,5 @@ if ($Test) {
     if ($LASTEXITCODE) { throw 'Controller tests failed.' }
     & "$PSScriptRoot\..\tests\acceptance.ps1"
     & "$PSScriptRoot\..\tests\geometry.ps1"
+    & "$PSScriptRoot\..\tests\player-modes.ps1"
 }

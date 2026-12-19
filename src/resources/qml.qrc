@@ -8,10 +8,11 @@
     <file alias="Main.qml">../ui/qml/Main.qml</file>
     <file alias="VideoSurface.qml">../ui/qml/VideoSurface.qml</file>
     <file alias="DarkMenu.qml">../ui/qml/DarkMenu.qml</file>
-    <file alias="osc/IconButton.qml">../ui/qml/osc/IconButton.qml</file>
-    <file alias="osc/VolumeSlider.qml">../ui/qml/osc/VolumeSlider.qml</file>
-    <file alias="osc/SeekBar.qml">../ui/qml/osc/SeekBar.qml</file>
+    <file alias="osc/DockedOSC.qml">../ui/qml/osc/DockedOSC.qml</file>
     <file alias="osc/FloatingOSC.qml">../ui/qml/osc/FloatingOSC.qml</file>
+    <file alias="osc/IconButton.qml">../ui/qml/osc/IconButton.qml</file>
+    <file alias="osc/SeekBar.qml">../ui/qml/osc/SeekBar.qml</file>
+    <file alias="osc/VolumeSlider.qml">../ui/qml/osc/VolumeSlider.qml</file>
   </qresource>
   <qresource prefix="/qml/components">
     <file alias="ColorWell.qml">../ui/qml/components/ColorWell.qml</file>

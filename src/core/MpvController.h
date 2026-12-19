@@ -25,6 +25,7 @@ public:
     MpvHandle handle() const { return m_handle; }
     void command(const QStringList &arguments);
     void openFile(const QString &path);
+    void requestAlbumArt();
     void setProperty(const QString &name, const QString &value);
     void setLogLevel(const QString &level);
     // Synchronous read of a property as a node; empty when unavailable.
@@ -32,7 +33,10 @@ public:
 
 signals:
     void propertyChanged(const QString &name, const QVariant &value);
+    void fileStarted();
     void fileLoaded();
+    void playbackRestarted();
+    void albumArtReady(const QString &url);
     void eofReached();
     void errorOccurred(const QString &message);
     void shutdownRequested();
@@ -45,4 +49,5 @@ private:
     MpvHandle m_handle;
     std::atomic_bool m_wakeupPending{false};
     quint64 m_nextRequest = 1;
+    quint64 m_artRequest = 0;
 };

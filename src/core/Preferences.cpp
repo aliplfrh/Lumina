@@ -12,6 +12,10 @@
 #include <cmath>
 
 namespace {
+bool validOscPosition(const QString &position)
+{
+    return position == "bottom" || position == "top" || position == "docked";
+}
 
 QString cleanFolderPath(const QString &raw)
 {
@@ -82,7 +86,10 @@ void Preferences::load()
     m_animateWindowResize = m_settings->value("interface/animateWindowResize", m_animateWindowResize).toBool();
     m_lockAspect = m_settings->value("interface/lockAspect", m_lockAspect).toBool();
     m_stayOnTop = m_settings->value("interface/stayOnTop", m_stayOnTop).toBool();
-    m_oscPosition = m_settings->value("interface/oscPosition", m_oscPosition).toString();
+    const auto position = m_settings->value("interface/oscPosition").toString();
+    if (validOscPosition(position))
+        m_oscPosition = position;
+    m_autoMusicMode = m_settings->value("interface/autoMusicMode", m_autoMusicMode).toBool();
     m_autoHideSeconds = std::clamp(m_settings->value("interface/autoHideSeconds", m_autoHideSeconds).toDouble(), 0.5, 10.0);
     m_showRemaining = m_settings->value("interface/showRemaining", m_showRemaining).toBool();
     m_blurBackground = m_settings->value("interface/blurBackground", m_blurBackground).toBool();
@@ -248,10 +255,18 @@ void Preferences::setStayOnTop(bool v)
 
 void Preferences::setOscPosition(const QString &v)
 {
-    if (m_oscPosition == v) return;
+    if (!validOscPosition(v) || m_oscPosition == v) return;
     m_oscPosition = v;
     save("interface/oscPosition", v);
     emit oscPositionChanged();
+}
+
+void Preferences::setAutoMusicMode(bool v)
+{
+    if (m_autoMusicMode == v) return;
+    m_autoMusicMode = v;
+    save("interface/autoMusicMode", v);
+    emit autoMusicModeChanged();
 }
 
 void Preferences::setAutoHideSeconds(double v)
@@ -653,6 +668,7 @@ void Preferences::resetAll()
     setLockAspect(true);
     setStayOnTop(false);
     setOscPosition(QStringLiteral("bottom"));
+    setAutoMusicMode(true);
     setAutoHideSeconds(1.5);
     setShowRemaining(false);
     setBlurBackground(true);

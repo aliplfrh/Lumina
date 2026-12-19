@@ -45,6 +45,16 @@ PrefPage {
             }
         }
         PrefRow {
+            label: qsTr("Switch to Music Mode")
+            caption: qsTr("Open audio in the music player and return to the main window for video")
+            keywords: "music mode automatic switch audio mini player artwork"
+            Switch {
+                Accessible.name: qsTr("Switch to Music Mode for audio")
+                checked: page.prefs ? page.prefs.autoMusicMode : true
+                onToggled: if (page.prefs) page.prefs.autoMusicMode = checked
+            }
+        }
+        PrefRow {
             label: qsTr("Stay on top")
             caption: qsTr("Keep the player window above other windows while playing")
             keywords: "always on top float pin window"
@@ -59,25 +69,28 @@ PrefPage {
         title: qsTr("On-screen controller")
         PrefRow {
             label: qsTr("Position")
-            caption: qsTr("Where the floating playback bar appears over the video")
-            keywords: "osc controller bar position bottom top"
+            caption: qsTr("Float over the video or keep controls visible below it")
+            keywords: "osc controller bar position bottom top docked"
             SegmentedControl {
+                id: oscPositionControl
                 width: Metrics.settingsControlWidth
-                model: [qsTr("Bottom"), qsTr("Top")]
+                readonly property var positions: ["bottom", "top", "docked"]
+                model: [qsTr("Bottom"), qsTr("Top"), qsTr("Docked")]
                 Binding on currentIndex {
-                    value: (page.prefs && page.prefs.oscPosition === "top") ? 1 : 0
+                    value: page.prefs ? oscPositionControl.positions.indexOf(page.prefs.oscPosition) : 0
                 }
                 onActivated: index => {
                     if (page.prefs)
-                        page.prefs.oscPosition = index === 1 ? "top" : "bottom"
+                        page.prefs.oscPosition = positions[index]
                 }
             }
         }
         PrefRow {
             label: qsTr("Auto-hide after")
-            caption: qsTr("Delay before the bottom controller fades out when the cursor stops moving")
+            caption: qsTr("Delay before floating controls fade out when the pointer stops moving")
             keywords: "autohide hide timeout seconds osc fade fast speed"
             Stepper {
+                enabled: !page.prefs || page.prefs.oscPosition !== "docked"
                 from: 0.5
                 to: 10.0
                 step: 0.5

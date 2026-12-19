@@ -52,6 +52,7 @@ int main(int argc, char **argv)
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addOption({"smoke-test", "Run the 10-second visible M0 acceptance probe."});
+    parser.addOption({"docked", "Use the docked controller for a geometry report."});
     parser.addOption({"report", "Write probe results as JSON.", "path", "m0-report.json"});
     parser.addOption({"screenshot", "Save the composited QML/video frame.", "path", "m0-blur.png"});
     parser.addOption({"geometry-report",
@@ -126,6 +127,11 @@ int main(int argc, char **argv)
     try {
         // Destruction order: QML window/renderer, state, controller/core.
         Preferences prefs(nullptr, QString(), smoke || geometryReport);
+        if (geometryReport) {
+            prefs.setAutoLoadSiblings(false);
+            if (parser.isSet("docked"))
+                prefs.setOscPosition("docked");
+        }
         SingleInstance singleInstance;
         const bool useSingleInstance = !smoke && !geometryReport;
         if (useSingleInstance && prefs.singleInstance()) {
@@ -167,7 +173,7 @@ int main(int argc, char **argv)
             return 2;
         chrome.attach(window);
         AppInfo::setWindowAppId(static_cast<quintptr>(window->winId()));
-        QObject::connect(&state, &PlayerState::quitAfterPlaybackRequested, window, &QQuickWindow::close);
+        QObject::connect(&state, &PlayerState::quitAfterPlaybackRequested, &app, &QCoreApplication::quit);
         if (smoke) {
             window->setWidth(1280);
             window->setHeight(720);
@@ -205,10 +211,7 @@ int main(int argc, char **argv)
         if (useSingleInstance) {
             QObject::connect(&singleInstance, &SingleInstance::activationRequested, &app,
                 [&](const QStringList &files) {
-                    if (window->visibility() == QWindow::Minimized)
-                        window->showNormal();
-                    window->raise();
-                    window->requestActivate();
+                    QMetaObject::invokeMethod(window, "activatePlayer");
                     if (!files.isEmpty()) {
                         if (prefs.singleInstanceAction() == QStringLiteral("append")) {
                             if (!state.hasMedia())
@@ -235,8 +238,14 @@ int main(int argc, char **argv)
             if (state.videoWidth() > 0 && initialMediaOpened)
                 videoSizePoll.stop();
         });
-        QObject::connect(&controller, &MpvController::fileLoaded, &app, [&] {
-            videoSizePoll.start();
+        QObject::connect(&controller, &MpvController::fileLoaded, window, [&] {
+            // PlayerState has already classified this file. Re-evaluate even
+            // for consecutive audio tracks after a manual exit from music mode.
+            QMetaObject::invokeMethod(window, "mediaLoaded");
+            if (state.audioOnly())
+                videoSizePoll.stop();
+            else
+                videoSizePoll.start();
         });
 
         QString hwdec;
@@ -327,9 +336,17 @@ int main(int argc, char **argv)
             // shell decided. Used by tests/geometry.ps1.
             QTimer::singleShot(3000, &app, [&] {
                 const auto screen = window->screen() ? window->screen()->availableGeometry()
-                                                     : QRect();
+                                                      : QRect();
+                auto *music = window->findChild<QQuickWindow *>("musicWindow");
+                auto *activePlayer = music && music->isVisible() ? music : window;
                 const QJsonObject report{
                     {"file", parser.positionalArguments().value(0)},
+                    {"audioOnly", state.audioOnly()},
+                    {"musicMode", activePlayer != window},
+                    {"mainVisible", window->isVisible()},
+                    {"artist", state.artist()},
+                    {"album", state.album()},
+                    {"hasArtwork", !state.artworkUrl().isEmpty()},
                     {"videoWidth", state.videoWidth()},
                     {"videoHeight", state.videoHeight()},
                     {"videoAspect", state.videoAspect()},
@@ -342,6 +359,7 @@ int main(int argc, char **argv)
                     {"windowWidth", window->width()},
                     {"windowHeight", window->height()},
                     {"chromeHeight", window->property("chromeHeight").toInt()},
+                    {"surfaceHeight", video->height()},
                     {"lockAspect", window->property("lockAspect").toBool()},
                     {"screenWidth", screen.width()},
                     {"screenHeight", screen.height()},
@@ -353,7 +371,7 @@ int main(int argc, char **argv)
                 const bool saved = file.open(QIODevice::WriteOnly)
                     && file.write(json) == json.size() && file.commit();
                 if (parser.isSet("screenshot"))
-                    window->grabWindow().save(parser.value("screenshot"));
+                    activePlayer->grabWindow().save(parser.value("screenshot"));
                 controller.command({"stop"});
                 app.exit(saved ? 0 : 3);
             });

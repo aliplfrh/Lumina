@@ -36,6 +36,8 @@ int main(int argc, char **argv)
     parser.addOption({"size", "Window size in WxH.", "WxH", "1280x720"});
     parser.addOption({"video", "Preview video display size in WxH (aspect lock, fit).", "WxH", "1280x720"});
     parser.addOption({"screenshot", "Save the rendered surface and exit.", "path"});
+    parser.addOption({"docked", "Preview the docked controller."});
+    parser.addOption({"mini", "Collapse the Music Mode artwork and playlist."});
     parser.addPositionalArgument("qml", "Preview QML file.", "[qml]");
     parser.process(app);
 
@@ -82,6 +84,8 @@ int main(int argc, char **argv)
     player.setPreviewTracks(tracks);
 
     Preferences prefs(nullptr, QString(), true);
+    if (parser.isSet("docked"))
+        prefs.setOscPosition("docked");
     if (welcome) {
         prefs.addRecentFile("C:/Music/Concert.flac");
         prefs.addRecentFile("C:/Videos/City at night.mkv");
@@ -121,6 +125,10 @@ int main(int argc, char **argv)
         return 2;
     }
     chrome.attach(window);
+    if (parser.isSet("mini")) {
+        window->setProperty("playlistVisible", false);
+        window->setProperty("artworkVisible", false);
+    }
     window->resize(width, height);
     window->show();
     if (qEnvironmentVariableIsSet("LUMINA_PREVIEW_DEBUG")) {

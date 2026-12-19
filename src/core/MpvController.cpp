@@ -1,12 +1,16 @@
 #include "MpvController.h"
 
 #include <QDebug>
+#include <QBuffer>
+#include <QImage>
 #include <QThread>
 #include <QUrl>
 #include <stdexcept>
 #include <vector>
 
 namespace {
+constexpr quint64 artFlag = quint64(1) << 63;
+
 QVariant nodeValue(const mpv_node &node)
 {
     switch (node.format) {
@@ -28,6 +32,33 @@ QVariant nodeValue(const mpv_node &node)
     }
     default: return {};
     }
+}
+
+// Consume the borrowed pixel buffer before the next mpv_wait_event.
+QString coverDataUrl(const mpv_node &result)
+{
+    const auto frame = nodeValue(result).toMap();
+    const int w = frame.value("w").toInt(), h = frame.value("h").toInt();
+    const int stride = frame.value("stride").toInt();
+    const mpv_byte_array *data = nullptr;
+    if (result.format == MPV_FORMAT_NODE_MAP && result.u.list) {
+        for (int i = 0; i < result.u.list->num; ++i) {
+            const auto &field = result.u.list->values[i];
+            if (field.format == MPV_FORMAT_BYTE_ARRAY && qstrcmp(result.u.list->keys[i], "data") == 0)
+                data = field.u.ba;
+        }
+    }
+    if (frame.value("format") != "bgr0" || w <= 0 || h <= 0 ||
+        !data || !data->data || stride < qint64(w) * 4 || quint64(stride) * h > data->size)
+        return {};
+    QImage image(static_cast<const uchar *>(data->data), w, h, stride, QImage::Format_RGB32);
+    if (w > 768 || h > 768)
+        image = image.scaled(768, 768, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    QBuffer buffer;
+    buffer.open(QIODevice::WriteOnly);
+    if (!image.save(&buffer, "JPEG", 90))
+        return {};
+    return QStringLiteral("data:image/jpeg;base64,") + QString::fromLatin1(buffer.data().toBase64());
 }
 
 void check(int result, const char *operation)
@@ -76,6 +107,7 @@ MpvController::MpvController(bool headless, QObject *parent)
     observe("time-pos", MPV_FORMAT_DOUBLE);
     observe("duration", MPV_FORMAT_DOUBLE);
     observe("media-title", MPV_FORMAT_STRING);
+    observe("metadata", MPV_FORMAT_NODE);
     observe("hwdec-current", MPV_FORMAT_STRING);
     observe("mpv-version", MPV_FORMAT_STRING);
     observe("frame-drop-count", MPV_FORMAT_INT64);
@@ -131,6 +163,13 @@ void MpvController::command(const QStringList &arguments)
         emit errorOccurred(tr("Playback command failed: %1").arg(QString::fromUtf8(mpv_error_string(result))));
 }
 
+void MpvController::requestAlbumArt()
+{
+    const char *args[] = {"screenshot-raw", "video", nullptr};
+    m_artRequest = artFlag | m_nextRequest++;
+    mpv_command_async(m_handle.get(), m_artRequest, args);
+}
+
 void MpvController::openFile(const QString &path)
 {
     const QUrl url(path);
@@ -181,6 +220,13 @@ void MpvController::drainEvents()
         if (event->event_id == MPV_EVENT_NONE)
             break;
         switch (event->event_id) {
+        case MPV_EVENT_START_FILE:
+            m_artRequest = 0;
+            emit fileStarted();
+            break;
+        case MPV_EVENT_PLAYBACK_RESTART:
+            emit playbackRestarted();
+            break;
         case MPV_EVENT_PROPERTY_CHANGE: {
             const auto *property = static_cast<mpv_event_property *>(event->data);
             if (!property->data) {
@@ -212,6 +258,14 @@ void MpvController::drainEvents()
             }
             break;
         case MPV_EVENT_COMMAND_REPLY:
+            if (event->reply_userdata & artFlag) {
+                if (event->reply_userdata == m_artRequest && event->error >= 0 && event->data) {
+                    const auto url = coverDataUrl(static_cast<mpv_event_command *>(event->data)->result);
+                    if (!url.isEmpty())
+                        emit albumArtReady(url);
+                }
+                break;
+            }
             if (event->error < 0)
                 emit errorOccurred(tr("Playback command failed: %1").arg(QString::fromUtf8(mpv_error_string(event->error))));
             break;

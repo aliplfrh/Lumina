@@ -6,7 +6,7 @@ ToolButton {
     id: control
     property string glyph
     property string label
-    property int glyphSize: Theme.iconSize
+    property int glyphSize: 18
     implicitWidth: 28
     implicitHeight: 36
     padding: 0

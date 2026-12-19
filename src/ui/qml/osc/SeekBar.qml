@@ -9,6 +9,7 @@ Slider {
     to: Math.max(Player.duration, 0.01)
     stepSize: 1
     implicitHeight: 24
+    focusPolicy: Qt.StrongFocus
     leftPadding: 1
     rightPadding: 1
     enabled: Player.duration > 0

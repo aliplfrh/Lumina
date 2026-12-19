@@ -82,7 +82,10 @@ bool WindowChrome::nativeEventFilter(const QByteArray &eventType, void *message,
         return false;
 #ifdef Q_OS_WIN
     auto *msg = static_cast<MSG *>(message);
-    if (!msg || msg->message != WM_SIZING)
+    // The native event filter also receives resize events from Music Mode,
+    // Settings and dialogs. Only the actual video window has an aspect lock.
+    if (!msg || msg->message != WM_SIZING
+        || msg->hwnd != reinterpret_cast<HWND>(m_window->winId()))
         return false;
     if (m_window->visibility() == QWindow::FullScreen
         || m_window->visibility() == QWindow::Maximized)
@@ -93,7 +96,7 @@ bool WindowChrome::nativeEventFilter(const QByteArray &eventType, void *message,
 
     lumina::PixelRect current{rect->left, rect->top, rect->right, rect->bottom};
     const auto fitted = lumina::fitResize(static_cast<int>(msg->wParam), current,
-                                          m_aspect, m_chromeHeight,
+                                          m_aspect, qRound(m_chromeHeight * m_window->devicePixelRatio()),
                                           m_lastWidth, m_lastHeight);
     m_lastWidth = current.width();
     m_lastHeight = current.height();

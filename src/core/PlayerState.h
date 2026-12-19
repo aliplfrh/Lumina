@@ -25,6 +25,10 @@ class PlayerState : public QObject
     Q_PROPERTY(int videoWidth READ videoWidth NOTIFY videoSizeChanged)
     Q_PROPERTY(int videoHeight READ videoHeight NOTIFY videoSizeChanged)
     Q_PROPERTY(double videoAspect READ videoAspect NOTIFY videoSizeChanged)
+    Q_PROPERTY(bool audioOnly READ audioOnly NOTIFY audioOnlyChanged)
+    Q_PROPERTY(QString artist READ artist NOTIFY artistChanged)
+    Q_PROPERTY(QString album READ album NOTIFY albumChanged)
+    Q_PROPERTY(QString artworkUrl READ artworkUrl NOTIFY artworkUrlChanged)
 public:
     explicit PlayerState(MpvController &controller, QObject *parent = nullptr);
     // Preview-only state: no mpv core, values supplied by the harness.
@@ -57,6 +61,11 @@ public:
     int videoWidth() const { return m_videoWidth; }
     int videoHeight() const { return m_videoHeight; }
     double videoAspect() const;
+    bool audioOnly() const { return m_audioOnly; }
+    QString artist() const { return m_artist; }
+    QString album() const { return m_album; }
+    QString artworkUrl() const { return m_artworkUrl; }
+    void setArtworkUrl(const QString &url);
     Q_INVOKABLE void togglePause();
     Q_INVOKABLE void openFile(const QString &path);
     Q_INVOKABLE void openFiles(const QStringList &paths);
@@ -91,6 +100,10 @@ signals:
     void playlistChanged();
     void tracksChanged();
     void videoSizeChanged();
+    void audioOnlyChanged();
+    void artistChanged();
+    void albumChanged();
+    void artworkUrlChanged();
     void toastRequested(const QString &text);
     void osdRequested(const QString &kind, const QString &text, double value, double maxValue);
     void quitAfterPlaybackRequested();
@@ -113,4 +126,12 @@ private:
     QVariantList m_tracks;
     int m_videoWidth = 0;
     int m_videoHeight = 0;
+    bool m_audioOnly = false;
+    bool m_haveTrackList = false;
+    QString m_artist;
+    QString m_album;
+    QString m_artworkUrl;
+    void updateTrackList(const QVariant &value);
+    void updateMetadata(const QVariant &value);
+    void resetFilePresentation();
 };

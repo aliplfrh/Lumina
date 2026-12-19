@@ -60,14 +60,6 @@ Rectangle {
                 Switch { text: ""; checked: false }
             }
             FormRow {
-                label: qsTr("Dock OSC")
-                Switch {
-                    text: ""
-                    checked: mainWindow ? mainWindow.dockOSC : false
-                    onToggled: if (mainWindow) mainWindow.dockOSC = checked
-                }
-            }
-            FormRow {
                 label: qsTr("Blur background")
                 Switch {
                     text: ""
@@ -89,9 +81,13 @@ Rectangle {
                 label: qsTr("OSC position")
                 SegmentedControl {
                     width: 180
-                    model: [qsTr("Top"), qsTr("Bottom")]
-                    currentIndex: mainWindow && mainWindow.oscPosition === "top" ? 0 : 1
-                    onActivated: if (mainWindow) mainWindow.oscPosition = index === 0 ? "top" : "bottom"
+                    model: [qsTr("Top"), qsTr("Bottom"), qsTr("Docked")]
+                    currentIndex: !mainWindow || mainWindow.oscPosition === "bottom" ? 1
+                                  : mainWindow.oscPosition === "docked" ? 2 : 0
+                    onActivated: index => {
+                        if (mainWindow && typeof Prefs !== "undefined")
+                            Prefs.oscPosition = ["top", "bottom", "docked"][index]
+                    }
                 }
             }
         }

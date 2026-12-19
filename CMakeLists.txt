@@ -23,7 +23,7 @@ add_library(lumina_spike_core STATIC
     src/core/Preferences.cpp src/core/Preferences.h
     src/core/UpdateChecker.cpp src/core/UpdateChecker.h)
 target_include_directories(lumina_spike_core PUBLIC src)
-target_link_libraries(lumina_spike_core PUBLIC Qt6::Core Qt6::Network mpv)
+target_link_libraries(lumina_spike_core PUBLIC Qt6::Core Qt6::Network mpv PRIVATE Qt6::Gui)
 
 qt_add_executable(lumina-spike
     src/app/main.cpp

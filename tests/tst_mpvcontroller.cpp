@@ -130,6 +130,57 @@ private slots:
         QVERIFY(qAbs(state.videoAspect() - 16.0 / 9.0) < 0.01);
     }
 
+    void audioOnlyIgnoresEmbeddedArtworkAndMetadataDoesNotLeak()
+    {
+        MpvController player(true);
+        PlayerState state(player);
+        QSignalSpy audioOnlyChanges(&state, &PlayerState::audioOnlyChanged);
+        QSignalSpy artistChanges(&state, &PlayerState::artistChanged);
+        QSignalSpy albumChanges(&state, &PlayerState::albumChanged);
+        QSignalSpy artworkChanges(&state, &PlayerState::artworkUrlChanged);
+
+        player.propertyChanged(QStringLiteral("track-list"), QVariantList{
+            QVariantMap{{QStringLiteral("type"), QStringLiteral("audio")}, {QStringLiteral("id"), 1}},
+            QVariantMap{{QStringLiteral("type"), QStringLiteral("video")}, {QStringLiteral("albumart"), true},
+                        {QStringLiteral("id"), 2}}
+        });
+        QVERIFY(state.audioOnly());
+        QCOMPARE(audioOnlyChanges.count(), 1);
+
+        player.propertyChanged(QStringLiteral("metadata"), QVariantMap{
+            {QStringLiteral("ARTIST"), QStringLiteral("Example Artist")},
+            {QStringLiteral("ALBUM"), QStringLiteral("Example Album")},
+            {QStringLiteral("cover-url"), QStringLiteral("https://example.test/cover.jpg")}
+        });
+        QCOMPARE(state.artist(), QStringLiteral("Example Artist"));
+        QCOMPARE(state.album(), QStringLiteral("Example Album"));
+        QVERIFY(state.artworkUrl().isEmpty()); // Never fetch an arbitrary metadata URL.
+        player.albumArtReady("data:image/jpeg;base64,test");
+        QCOMPARE(state.artworkUrl(), QStringLiteral("data:image/jpeg;base64,test"));
+
+        // A real video track must override album-art classification.
+        player.propertyChanged(QStringLiteral("track-list"), QVariantList{
+            QVariantMap{{QStringLiteral("type"), QStringLiteral("audio")}, {QStringLiteral("id"), 1}},
+            QVariantMap{{QStringLiteral("type"), QStringLiteral("video")}, {QStringLiteral("albumart"), false},
+                        {QStringLiteral("id"), 2}}
+        });
+        QVERIFY(!state.audioOnly());
+        QCOMPARE(audioOnlyChanges.count(), 2);
+
+        // START_FILE clears presentation data immediately, even before the
+        // incoming file's metadata and tracks have arrived.
+        player.fileStarted();
+        QVERIFY(!state.audioOnly());
+        QVERIFY(state.artist().isEmpty());
+        QVERIFY(state.album().isEmpty());
+        QVERIFY(state.artworkUrl().isEmpty());
+        QCOMPARE(artistChanges.count(), 2);
+        QCOMPARE(albumChanges.count(), 2);
+        QCOMPARE(artworkChanges.count(), 2);
+        player.propertyChanged(QStringLiteral("metadata"), QVariantMap{});
+        QVERIFY(state.artworkUrl().isEmpty());
+    }
+
     void formattedTimeHandlesHoursAndInvalidValues()
     {
         QCOMPARE(PlayerState::formatTime(0), QString("00:00"));

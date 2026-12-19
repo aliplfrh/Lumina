@@ -22,12 +22,11 @@ $lines += @(
     '    <file alias="qmldir">../ui/qml/qmldir</file>',
     '    <file alias="Main.qml">../ui/qml/Main.qml</file>',
     '    <file alias="VideoSurface.qml">../ui/qml/VideoSurface.qml</file>',
-    '    <file alias="DarkMenu.qml">../ui/qml/DarkMenu.qml</file>',
-    '    <file alias="osc/IconButton.qml">../ui/qml/osc/IconButton.qml</file>',
-    '    <file alias="osc/VolumeSlider.qml">../ui/qml/osc/VolumeSlider.qml</file>',
-    '    <file alias="osc/SeekBar.qml">../ui/qml/osc/SeekBar.qml</file>',
-    '    <file alias="osc/FloatingOSC.qml">../ui/qml/osc/FloatingOSC.qml</file>'
+    '    <file alias="DarkMenu.qml">../ui/qml/DarkMenu.qml</file>'
 )
+foreach ($control in (Get-ChildItem 'src\ui\qml\osc' -File -Filter *.qml | Sort-Object Name)) {
+    $lines += '    <file alias="osc/{0}">../ui/qml/osc/{0}</file>' -f $control.Name
+}
 $lines += '  </qresource>'
 
 $lines += '  <qresource prefix="/qml/components">'

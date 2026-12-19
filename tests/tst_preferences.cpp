@@ -11,6 +11,27 @@ class PreferencesTest : public QObject
     Q_OBJECT
 
 private slots:
+    void musicAndDockedController()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto ini = dir.filePath("interface.ini");
+        {
+            Preferences prefs(nullptr, ini);
+            QVERIFY(prefs.autoMusicMode());
+            QCOMPARE(prefs.oscPosition(), "bottom");
+            prefs.setAutoMusicMode(false);
+            prefs.setOscPosition("docked");
+            prefs.setOscPosition("invalid");
+        }
+        Preferences restored(nullptr, ini);
+        QVERIFY(!restored.autoMusicMode());
+        QCOMPARE(restored.oscPosition(), "docked");
+        restored.resetAll();
+        QVERIFY(restored.autoMusicMode());
+        QCOMPARE(restored.oscPosition(), "bottom");
+    }
+
     void persistsAndReloads()
     {
         QTemporaryDir dir;

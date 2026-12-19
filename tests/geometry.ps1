@@ -34,12 +34,13 @@ function New-Clip([string]$Name, [string]$Size) {
 }
 
 # Runs the app in geometry-report mode and returns the parsed JSON.
-function Get-Geometry([string]$Clip) {
+function Get-Geometry([string]$Clip, [bool]$Docked) {
     $report = Join-Path $work ((Split-Path $Clip -Leaf) + '.json')
     Remove-Item $report -Force -ErrorAction SilentlyContinue
     $info = New-Object System.Diagnostics.ProcessStartInfo
     $info.FileName = $exe
     $info.Arguments = '--geometry-report "' + $report + '" "' + $clip + '"'
+    if ($Docked) { $info.Arguments += ' --docked' }
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
     $process = [System.Diagnostics.Process]::Start($info)
@@ -55,14 +56,21 @@ $cases = @(
     @{ Name = 'landscape-16x9.mp4'; Size = '1280x720'; Aspect = 16 / 9 },
     @{ Name = 'portrait-9x16.mp4';  Size = '720x1280'; Aspect = 720 / 1280 },
     @{ Name = 'scope-24x10.mp4';    Size = '1920x800'; Aspect = 1920 / 800 },
-    @{ Name = 'square.mp4';         Size = '720x720';  Aspect = 1.0 }
+    @{ Name = 'square.mp4';         Size = '720x720';  Aspect = 1.0 },
+    @{ Name = 'portrait-docked.mp4'; Size = '720x1280'; Aspect = 720 / 1280; Docked = $true }
 )
 
 $failures = @()
 foreach ($case in $cases) {
     $clip = New-Clip $case.Name $case.Size
-    $g = Get-Geometry $clip
-    $windowRatio = [double]$g.windowWidth / [double]$g.windowHeight
+    $docked = $case.ContainsKey('Docked') -and $case.Docked
+    $g = Get-Geometry $clip $docked
+    $inset = if ($docked) { 56 } else { 0 }
+    if ($g.loadedFiles -ne 1 -or $g.chromeHeight -ne $inset -or
+        $g.surfaceHeight -ne $g.windowHeight - $inset -or $g.surfaceHeight -le 0) {
+        throw "Incorrect playback surface: $($g | ConvertTo-Json)"
+    }
+    $windowRatio = [double]$g.windowWidth / [double]$g.surfaceHeight
     $drift = [math]::Abs($windowRatio - $case.Aspect) / $case.Aspect
     $budgetW = [math]::Floor($g.screenWidth * 0.8)
     $budgetH = [math]::Floor($g.screenHeight * 0.8)

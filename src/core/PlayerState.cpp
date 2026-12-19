@@ -4,6 +4,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QMap>
 #include <QUrl>
 #include <algorithm>
 #include <cmath>
@@ -19,6 +20,37 @@ QString mediaPath(const QString &path)
 PlayerState::PlayerState(MpvController &controller, QObject *parent)
     : QObject(parent), m_controller(&controller)
 {
+    connect(&controller, &MpvController::fileStarted, this, &PlayerState::resetFilePresentation);
+    connect(&controller, &MpvController::albumArtReady, this, &PlayerState::setArtworkUrl);
+    connect(&controller, &MpvController::playbackRestarted, this, [this] {
+        if (!m_audioOnly || m_artworkUrl.startsWith("data:"))
+            return;
+        for (const auto &track : std::as_const(m_tracks)) {
+            if (track.toMap().value("albumart").toBool()) {
+                m_controller->requestAlbumArt();
+                break;
+            }
+        }
+    });
+    connect(&controller, &MpvController::fileLoaded, this, [this] {
+        // Property notifications can arrive before or after FILE_LOADED. Read
+        // the settled values as well so transitions do not depend on ordering.
+        updateTrackList(m_controller->property(QStringLiteral("track-list")));
+        updateMetadata(m_controller->property(QStringLiteral("metadata")));
+        if (m_audioOnly) {
+            const auto path = mediaPath(m_controller->property("path").toString());
+            if (!path.contains("://") && QFileInfo(path).isFile()) {
+                const auto cover = QFileInfo(path).dir().filePath("cover.jpg");
+                if (QFileInfo(cover).isFile())
+                    setArtworkUrl(QUrl::fromLocalFile(cover).toString());
+            }
+        }
+        const QString title = m_controller->property(QStringLiteral("media-title")).toString();
+        if (m_title != title) {
+            m_title = title;
+            emit titleChanged();
+        }
+    });
     connect(&controller, &MpvController::propertyChanged, this,
         [this](const QString &name, const QVariant &value) {
             if (name == "pause" && m_paused != value.toBool()) {
@@ -46,6 +78,8 @@ PlayerState::PlayerState(MpvController &controller, QObject *parent)
             } else if (name == "media-title" && m_title != value.toString()) {
                 m_title = value.toString();
                 emit titleChanged();
+            } else if (name == "metadata") {
+                updateMetadata(value);
             } else if (name == "volume" && value.isValid() && m_volume != value.toDouble()) {
                 m_volume = value.toDouble();
                 emit volumeChanged();
@@ -71,19 +105,7 @@ PlayerState::PlayerState(MpvController &controller, QObject *parent)
                 }
                 emit playlistChanged();
             } else if (name == "track-list") {
-                m_tracks = value.toList();
-                for (auto &entry : m_tracks) {
-                    auto item = entry.toMap();
-                    QString label = item.value("title").toString();
-                    if (label.isEmpty())
-                        label = tr("Track %1").arg(item.value("id").toInt());
-                    const QString language = item.value("lang").toString();
-                    if (!language.isEmpty())
-                        label += " · " + language;
-                    item["label"] = label;
-                    entry = item;
-                }
-                emit tracksChanged();
+                updateTrackList(value);
             } else if (name == "video-out-params") {
                 const auto params = value.toMap();
                 const int width = params.value("dw").toInt();
@@ -107,6 +129,98 @@ PlayerState::PlayerState(MpvController &controller, QObject *parent)
         m_error = message;
         emit errorChanged();
     });
+}
+
+void PlayerState::resetFilePresentation()
+{
+    m_haveTrackList = false;
+    if (!m_tracks.isEmpty()) {
+        m_tracks.clear();
+        emit tracksChanged();
+    }
+    if (m_audioOnly) {
+        m_audioOnly = false;
+        emit audioOnlyChanged();
+    }
+    if (!m_artist.isEmpty()) {
+        m_artist.clear();
+        emit artistChanged();
+    }
+    if (!m_album.isEmpty()) {
+        m_album.clear();
+        emit albumChanged();
+    }
+    if (!m_artworkUrl.isEmpty()) {
+        m_artworkUrl.clear();
+        emit artworkUrlChanged();
+    }
+    if (!m_title.isEmpty()) {
+        m_title.clear();
+        emit titleChanged();
+    }
+    if (m_videoWidth != 0 || m_videoHeight != 0) {
+        m_videoWidth = 0;
+        m_videoHeight = 0;
+        emit videoSizeChanged();
+    }
+}
+
+void PlayerState::updateTrackList(const QVariant &value)
+{
+    m_haveTrackList = value.isValid();
+    m_tracks = value.toList();
+    bool hasAudio = false;
+    bool hasRealVideo = false;
+    for (auto &entry : m_tracks) {
+        auto item = entry.toMap();
+        const QString type = item.value(QStringLiteral("type")).toString();
+        hasAudio |= type == QStringLiteral("audio");
+        // mpv exposes embedded cover art as a video track too. It must not
+        // make an otherwise audio-only file switch to video presentation.
+        if (type == QStringLiteral("video") && !item.value(QStringLiteral("albumart")).toBool())
+            hasRealVideo = true;
+        QString label = item.value(QStringLiteral("title")).toString();
+        if (label.isEmpty())
+            label = tr("Track %1").arg(item.value(QStringLiteral("id")).toInt());
+        const QString language = item.value(QStringLiteral("lang")).toString();
+        if (!language.isEmpty())
+            label += " · " + language;
+        item[QStringLiteral("label")] = label;
+        entry = item;
+    }
+    emit tracksChanged();
+    const bool audioOnly = m_haveTrackList && hasAudio && !hasRealVideo;
+    if (m_audioOnly != audioOnly) {
+        m_audioOnly = audioOnly;
+        emit audioOnlyChanged();
+    }
+}
+
+void PlayerState::updateMetadata(const QVariant &value)
+{
+    const QVariantMap source = value.toMap();
+    QMap<QString, QString> metadata;
+    for (auto it = source.cbegin(); it != source.cend(); ++it)
+        metadata.insert(it.key().toLower(), it.value().toString());
+    auto firstValue = [&metadata](std::initializer_list<const char *> keys) {
+        for (const char *key : keys) {
+            const QString found = metadata.value(QString::fromLatin1(key)).trimmed();
+            if (!found.isEmpty())
+                return found;
+        }
+        return QString{};
+    };
+    const QString artist = firstValue({"artist", "album_artist", "album artist"});
+    if (m_artist != artist) {
+        m_artist = artist;
+        emit artistChanged();
+    }
+    const QString album = firstValue({"album"});
+    if (m_album != album) {
+        m_album = album;
+        emit albumChanged();
+    }
+
 }
 
 PlayerState::PlayerState(QObject *parent) : QObject(parent), m_controller(nullptr)
@@ -202,6 +316,14 @@ double PlayerState::videoAspect() const
     if (m_videoWidth <= 0 || m_videoHeight <= 0)
         return 16.0 / 9.0;
     return static_cast<double>(m_videoWidth) / static_cast<double>(m_videoHeight);
+}
+
+void PlayerState::setArtworkUrl(const QString &url)
+{
+    if (m_artworkUrl == url)
+        return;
+    m_artworkUrl = url;
+    emit artworkUrlChanged();
 }
 
 void PlayerState::togglePause()
